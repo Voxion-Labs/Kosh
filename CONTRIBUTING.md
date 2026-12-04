@@ -1,6 +1,6 @@
-# RedTerminal Operational & Contribution Protocols
+# Kosh Operational & Contribution Protocols
 
-RedTerminal operates under strict systems-level C and WebAssembly (WASM) protocols. This repository is maintained as a high-performance, zero-dependency execution engine utilizing a Go backend, HTMX, and C/WASM processing modules. We do not accept arbitrary feature bloat, heavy JavaScript frameworks, or memory-unsafe operations.
+Kosh operates under strict systems-level C and WebAssembly (WASM) protocols. This repository is maintained as a high-performance, zero-dependency execution engine utilizing a Go backend, HTMX, and C/WASM processing modules. We do not accept arbitrary feature bloat, heavy JavaScript frameworks, or memory-unsafe operations.
 
 If you intend to submit a Pull Request, you must adhere strictly to the following institutional directives.
 

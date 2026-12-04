@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: redterminal
+    name: kosh
     runtime: docker
     plan: free
     region: oregon

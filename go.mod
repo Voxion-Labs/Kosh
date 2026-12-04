@@ -1,3 +1,3 @@
-module redterminal
+module kosh
 
 go 1.22

@@ -26,7 +26,7 @@ type PageConfig struct {
 }
 
 var defaultConfig = PageConfig{
-	Title:       "RedTerminal",
+	Title:       "Kosh",
 	Description: "A high-performance C-dominant security analysis, data crunching, and WebAssembly execution workstation.",
 	Version:     "1.0.0",
 	Port:        "8080",
@@ -69,7 +69,7 @@ func main() {
 
 func buildAll() {
 	fmt.Println("==================================================")
-	fmt.Println(" RedTerminal Go Build & Template Engine")
+	fmt.Println(" Kosh Go Build & Template Engine")
 	fmt.Println("==================================================")
 
 	if err := os.MkdirAll("public", 0755); err != nil {
@@ -178,7 +178,7 @@ func ensureSqlite() {
 }
 
 func startDevServer(port string) {
-	fmt.Printf("\nServing RedTerminal with live template pipeline at http://localhost:%s\n", port)
+	fmt.Printf("\nServing Kosh with live template pipeline at http://localhost:%s\n", port)
 	fmt.Println("Press Ctrl+C to stop.")
 
 	mux := http.NewServeMux()

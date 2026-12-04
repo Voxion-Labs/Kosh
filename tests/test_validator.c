@@ -7,7 +7,7 @@ int main(void) {
 
     // 1. Valid JSON object with nested array
     char valid1[] = "{\n"
-                    "  \"name\": \"RedTerm\",\n"
+                    "  \"name\": \"Kosh\",\n"
                     "  \"version\": 1.0,\n"
                     "  \"features\": [\"wasm\", \"shell\"]\n"
                     "}";

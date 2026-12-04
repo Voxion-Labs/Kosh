@@ -56,7 +56,7 @@ func proxyHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Provide a standard browser User-Agent so scraping requests are not blocked
-	req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 RedTerminal/1.0")
+	req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Kosh/1.0")
 
 	resp, err := client.Do(req)
 	if err != nil {
@@ -107,7 +107,7 @@ func main() {
 		port = "8080"
 	}
 	addr := ":" + port
-	log.Printf("RedTerminal server started on http://localhost%s\n", addr)
+	log.Printf("Kosh server started on http://localhost%s\n", addr)
 	if err := http.ListenAndServe(addr, mux); err != nil {
 		log.Fatalf("Server failed: %v", err)
 	}

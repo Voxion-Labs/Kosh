@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "name": "RedTerminal Bot Manifest & Audit Ledger",
+  "name": "Kosh Bot Manifest & Audit Ledger",
   "version": "1.0.0",
-  "repository": "Voxion-Labs/RedTerminal",
+  "repository": "Voxion-Labs/Kosh",
   "description": "Cryptographically auditable and automated commit ledger maintained exclusively by Voxion-Labs and authorized automation agents.",
   "security_policy": {
     "protected_branch": "main",

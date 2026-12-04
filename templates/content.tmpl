@@ -1,24 +1,24 @@
 /**
- * RedTerminal - Cross-Browser Content Script (Manifest V3)
+ * Kosh - Cross-Browser Content Script (Manifest V3)
  * Injects an isolated, toggleable WebAssembly terminal overlay on any web page.
  * Strictly encapsulates all styles using Shadow DOM to avoid CSS collisions.
  */
 
 (function() {
     // Prevent duplicate injection
-    if (window.__REDTERM_EXTENSION_INITIALIZED__) {
-        if (typeof window.__REDTERM_TOGGLE__ === 'function') {
-            window.__REDTERM_TOGGLE__();
+    if (window.__KOSH_EXTENSION_INITIALIZED__) {
+        if (typeof window.__KOSH_TOGGLE__ === 'function') {
+            window.__KOSH_TOGGLE__();
         }
         return;
     }
-    window.__REDTERM_EXTENSION_INITIALIZED__ = true;
+    window.__KOSH_EXTENSION_INITIALIZED__ = true;
 
     // ==========================================
     // 1. Create Shadow Host & Isolate CSS
     // ==========================================
     const hostEl = document.createElement('div');
-    hostEl.id = 'redterm-extension-host';
+    hostEl.id = 'kosh-extension-host';
     hostEl.style.cssText = 'position:fixed; top:0; left:0; width:0; height:0; z-index:2147483647; overflow:visible; pointer-events:none;';
     document.documentElement.appendChild(hostEl);
 
@@ -38,7 +38,7 @@
             padding: 0;
         }
 
-        #redterm-overlay {
+        #kosh-overlay {
             pointer-events: auto;
             position: fixed;
             bottom: 24px;
@@ -62,7 +62,7 @@
             transform: translateY(0);
         }
 
-        #redterm-overlay.hidden {
+        #kosh-overlay.hidden {
             display: none !important;
         }
 
@@ -206,10 +206,10 @@
             background-color: #22c55e;
             vertical-align: text-bottom;
             margin-left: 2px;
-            animation: redterm-blink 1s step-end infinite;
+            animation: kosh-blink 1s step-end infinite;
         }
 
-        @keyframes redterm-blink {
+        @keyframes kosh-blink {
             0%, 100% { opacity: 1; }
             50% { opacity: 0; }
         }
@@ -245,7 +245,7 @@
     // 2. Build Terminal Overlay DOM inside Shadow
     // ==========================================
     const overlay = document.createElement('div');
-    overlay.id = 'redterm-overlay';
+    overlay.id = 'kosh-overlay';
     overlay.innerHTML = `
         <div class="window-header" id="overlay-header">
             <div class="header-title-group">
@@ -254,7 +254,7 @@
                     <div class="dot dot-yellow" id="btn-minimize" title="Minimize overlay"></div>
                     <div class="dot dot-green" id="btn-maximize" title="Toggle size"></div>
                 </div>
-                <div class="header-title">REDTERM <span>v1.0 [MUTATOR OVERLAY]</span></div>
+                <div class="header-title">KOSH <span>v1.0 [MUTATOR OVERLAY]</span></div>
             </div>
             <div class="header-actions">
                 <button class="action-btn" id="btn-close-text" title="Close (Alt+Shift+T)">✕</button>
@@ -262,7 +262,7 @@
         </div>
         <div id="terminal-body">
             <div id="active-line">
-                <span class="term-prompt">redterm &gt;</span>
+                <span class="term-prompt">kosh &gt;</span>
                 <span id="active-input"></span><span class="cursor" id="active-cursor"></span>
             </div>
         </div>
@@ -359,7 +359,7 @@
         }
     }
     window.runCHtmlParserFallback = runCHtmlParserFallback;
-    window.__REDTERM_TOGGLE__ = toggleOverlay;
+    window.__KOSH_TOGGLE__ = toggleOverlay;
 
     // Window controls
     btnClose.addEventListener('click', (e) => { e.stopPropagation(); toggleOverlay(); });
@@ -741,7 +741,7 @@
 
         switch (action) {
             case 'help':
-                termPrint('REDTERM Mutator Extension Commands:', 'highlight');
+                termPrint('KOSH Mutator Extension Commands:', 'highlight');
                 termPrint('  help            - Display available commands');
                 termPrint('  extract <tag>   - Parse and extract specific tag blocks via pure C WASM engine');
                 termPrint('  extract-tables  - Extract all <table> blocks into CSV via C WASM engine');
@@ -846,14 +846,14 @@
                 break;
 
             case 'info':
-                termPrint('RedTerminal v1.0 [Cross-Browser Mutator Extension]', 'highlight');
+                termPrint('Kosh v1.0 [Cross-Browser Mutator Extension]', 'highlight');
                 termPrint('Engine: Manifest V3 Shadow-DOM Isolated Terminal Emulator');
                 termPrint('Active Host: ' + window.location.hostname);
                 termPrint('DOM Selector Engine: Active');
                 break;
 
             default:
-                termPrint(`redterm: command not found: ${action}. Type 'help' for manual.`, 'error');
+                termPrint(`kosh: command not found: ${action}. Type 'help' for manual.`, 'error');
                 break;
         }
     }
@@ -863,7 +863,7 @@
         if (activeLine && termBody) {
             const historyLine = document.createElement('div');
             historyLine.className = 'term-line';
-            historyLine.innerHTML = `<span class="term-prompt">redterm &gt;</span> <span>${escapeHtml(cmd)}</span>`;
+            historyLine.innerHTML = `<span class="term-prompt">kosh &gt;</span> <span>${escapeHtml(cmd)}</span>`;
             termBody.insertBefore(historyLine, activeLine);
         }
 
@@ -1068,7 +1068,7 @@
     });
 
     // Initial greeting
-    termPrint('REDTERM v1.0 [Cross-Browser Mutator Extension Loaded]', 'highlight');
+    termPrint('KOSH v1.0 [Cross-Browser Mutator Extension Loaded]', 'highlight');
     termPrint("Type 'help' to inspect commands. Try 'nuke-ads' or 'extract-tables'.", 'dim');
     termPrint('');
     focusInput();

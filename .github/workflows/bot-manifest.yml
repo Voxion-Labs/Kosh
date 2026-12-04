@@ -12,7 +12,7 @@ permissions:
 jobs:
   update-ledger:
     # Strictly isolate execution to the upstream repo, blocking external fork or PR privilege escalation
-    if: github.repository == 'Voxion-Labs/RedTerminal'
+    if: github.repository == 'Voxion-Labs/Kosh'
     runs-on: ubuntu-latest
 
     steps:

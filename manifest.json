@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "RedTerminal - Web Mutator Extension",
+  "name": "Kosh - Web Mutator Extension",
   "version": "1.0.0",
   "description": "Cross-browser WebAssembly terminal emulator and DOM mutator overlay for Chromium and Firefox.",
   "permissions": [
@@ -10,7 +10,7 @@
     "clipboardWrite"
   ],
   "action": {
-    "default_title": "Toggle RedTerminal Overlay",
+    "default_title": "Toggle Kosh Overlay",
     "default_icon": {
       "16": "public/logo.png",
       "32": "public/logo.png",
@@ -43,12 +43,12 @@
         "default": "Alt+Shift+T",
         "mac": "Alt+Shift+T"
       },
-      "description": "Toggle RedTerminal overlay on the current web page"
+      "description": "Toggle Kosh overlay on the current web page"
     }
   },
   "browser_specific_settings": {
     "gecko": {
-      "id": "redterminal@voxionlabs.io",
+      "id": "kosh@voxionlabs.io",
       "strict_min_version": "109.0"
     }
   }

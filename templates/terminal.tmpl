@@ -1,5 +1,5 @@
 /**
- * RedTerminal - Vanilla JS Terminal Emulator
+ * Kosh - Vanilla JS Terminal Emulator
  * Zero-dependency interactive terminal with Emscripten WASM Module integration.
  */
 
@@ -1521,7 +1521,7 @@ async function executeCommand(cmd) {
 
     switch (action) {
         case 'help':
-            termPrint('REDTERM Commands:', 'highlight');
+            termPrint('KOSH Commands:', 'highlight');
             termPrint('  help            - Display available commands');
             termPrint('  extract <tag>   - Parse and extract specific tag blocks via pure C WASM engine');
             termPrint('  extract-tables  - Extract all <table> blocks into CSV via C WASM engine');
@@ -1842,7 +1842,7 @@ async function executeCommand(cmd) {
         case 'check': {
             if (!args.length) {
                 termPrint('Usage: check <json_payload>', 'error');
-                termPrint('Example: check {"name": "RedTerm", "features": ["wasm", "shell"]}', 'dim');
+                termPrint('Example: check {"name": "Kosh", "features": ["wasm", "shell"]}', 'dim');
                 break;
             }
             const jsonPayload = args.join(' ');
@@ -1887,13 +1887,13 @@ async function executeCommand(cmd) {
             break;
 
         case 'info':
-            termPrint('RedTerminal v1.0 [WASM Module Ready]', 'highlight');
+            termPrint('Kosh v1.0 [WASM Module Ready]', 'highlight');
             termPrint('Runtime : Go HTTP Standard Library + HTMX + Vanilla JS');
             termPrint('Engine  : Emscripten WASM Subsystem (_malloc, HEAPU8, process_data)');
             break;
 
         default:
-            termPrint(`redterm: command not found: ${action}. Type 'help' for manual.`, 'error');
+            termPrint(`kosh: command not found: ${action}. Type 'help' for manual.`, 'error');
             break;
     }
 }
@@ -1971,7 +1971,7 @@ function commitCommand() {
     if (activeLine && terminalContainer) {
         const historyLine = document.createElement('div');
         historyLine.className = 'term-line';
-        historyLine.innerHTML = `<span class="prompt">redterm &gt;</span> <span class="term-cmd">${escapeHtml(cmd)}</span>`;
+        historyLine.innerHTML = `<span class="prompt">kosh &gt;</span> <span class="term-cmd">${escapeHtml(cmd)}</span>`;
         terminalContainer.insertBefore(historyLine, activeLine);
     }
 
@@ -2184,7 +2184,7 @@ document.addEventListener('click', () => {
 window.addEventListener('DOMContentLoaded', () => {
     updateInputDisplay();
     focusInput();
-    termPrint('REDTERM v1.0 [Interactive Web Terminal]');
+    termPrint('KOSH v1.0 [Interactive Web Terminal]');
     termPrint("Type 'help' to inspect commands or 'upload' to test WASM file processing.", 'dim');
     termPrint('');
 });

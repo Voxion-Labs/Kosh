@@ -3,7 +3,7 @@
 obj/
 
 # Executables
-redterm
+kosh
 *.exe
 server
 
@@ -19,7 +19,7 @@ tests/test_logger
 public/index.html
 public/app.js
 public/sqlite3.js
-public/redterm.js
-public/redterm.wasm
+public/kosh.js
+public/kosh.wasm
 content.js
 background.js

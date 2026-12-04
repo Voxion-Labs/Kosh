@@ -13,7 +13,7 @@ MAIN_OBJ = $(OBJ_DIR)/main.o
 TEST_SRCS = $(wildcard $(TEST_DIR)/*.c)
 TEST_BINS = $(patsubst $(TEST_DIR)/%.c, $(TEST_DIR)/%, $(TEST_SRCS))
 
-TARGET = redterm
+TARGET = kosh
 
 # Emscripten WASM Toolchain & Passive Library Sources
 EMCC = emcc
@@ -36,7 +36,7 @@ $(OBJ_DIR)/%.o: $(SRC_DIR)/%.c
 
 build-wasm:
 	@mkdir -p public
-	$(EMCC) $(EMCC_FLAGS) $(WASM_SRCS) -o public/redterm.js
+	$(EMCC) $(EMCC_FLAGS) $(WASM_SRCS) -o public/kosh.js
 
 run: build-wasm
 	go run main.go
@@ -49,4 +49,4 @@ $(TEST_DIR)/%: $(TEST_DIR)/%.c $(OBJS)
 	$(CC) $(CFLAGS) $(INCLUDES) -o $@ $^ -lm
 
 clean:
-	rm -rf $(OBJ_DIR) $(TARGET) redterm.log $(TEST_BINS) public/redterm.js public/redterm.wasm
+	rm -rf $(OBJ_DIR) $(TARGET) kosh.log $(TEST_BINS) public/kosh.js public/kosh.wasm

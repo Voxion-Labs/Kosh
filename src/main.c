@@ -18,7 +18,7 @@
  * Initializes process table and shell state without starting any blocking I/O loops.
  */
 EMSCRIPTEN_KEEPALIVE
-int redterm_init(void) {
+int kosh_init(void) {
     process_init();
     shell_init();
     return 0;
@@ -28,6 +28,6 @@ int redterm_init(void) {
  * Passive library entrypoint: non-blocking initialization.
  */
 int main(void) {
-    redterm_init();
+    kosh_init();
     return 0;
 }

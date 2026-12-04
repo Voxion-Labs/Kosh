@@ -10,7 +10,7 @@
 #define MAX_CMD_LEN 256
 
 static void print_help(void) {
-    printf("RedTerminal Commands:\n");
+    printf("Kosh Commands:\n");
     printf("  start <name>   - Start a new process\n");
     printf("  kill <pid>     - Terminate a process\n");
     printf("  pause <pid>    - Pause a running process\n");
@@ -18,7 +18,7 @@ static void print_help(void) {
     printf("  ps             - List all processes\n");
     printf("  logs           - Show system logs\n");
     printf("  help           - Show this help message\n");
-    printf("  exit           - Exit RedTerminal\n");
+    printf("  exit           - Exit Kosh\n");
 }
 
 static void print_ps(void) {
@@ -60,10 +60,10 @@ bool shell_init(void) {
 
 void shell_run(void) {
     char input[MAX_CMD_LEN];
-    printf("Welcome to RedTerminal. Type 'help' for commands.\n");
+    printf("Welcome to Kosh. Type 'help' for commands.\n");
 
     while (1) {
-        printf("RedTerm> ");
+        printf("Kosh> ");
         if (fgets(input, sizeof(input), stdin) == NULL) {
             break; // EOF or error
         }

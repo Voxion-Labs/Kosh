@@ -1,7 +1,7 @@
 <p align="center">
-  <img src="demo/logo.png" alt="RedTerminal Logo" width="130" />
+  <img src="demo/logo.png" alt="Kosh Logo" width="130" />
 </p>
-<h1 align="center"><a href="https://redterminal.onrender.com">RedTerminal</a></h1>
+<h1 align="center"><a href="https://kosh.onrender.com">Kosh</a></h1>
 <p align="center">
   A high-performance C-dominant security analysis, data crunching, and WebAssembly execution workstation operating directly in the browser and as a toggleable Manifest V3 overlay extension.
 </p>
@@ -10,9 +10,9 @@
 
 ## Overview
 
-RedTerminal is a dual-surface systems and security environment engineered with a **strictly C-dominant architecture**. Rather than running heavy business logic in JavaScript, RedTerminal treats JavaScript exclusively as a "dumb pipe" for raw I/O and display rendering. All computation, pointer-based token parsing, cryptographic hashing, and tabular transformations execute inside pure C11 compiled to WebAssembly (WASM).
+Kosh is a dual-surface systems and security environment engineered with a **strictly C-dominant architecture**. Rather than running heavy business logic in JavaScript, Kosh treats JavaScript exclusively as a "dumb pipe" for raw I/O and display rendering. All computation, pointer-based token parsing, cryptographic hashing, and tabular transformations execute inside pure C11 compiled to WebAssembly (WASM).
 
-RedTerminal deploys both as a standalone web application served by a lightweight Go backend and as an injectable Manifest V3 browser extension overlay for Chromium and Firefox.
+Kosh deploys both as a standalone web application served by a lightweight Go backend and as an injectable Manifest V3 browser extension overlay for Chromium and Firefox.
 
 ```mermaid
 flowchart TD
@@ -57,19 +57,19 @@ flowchart TD
 
 ---
 
-## Problems RedTerminal Solves
+## Problems Kosh Solves
 
 ### 1. Client-Side Credential Exposure & Leaked Secrets
-Modern single-page applications and web APIs frequently leak sensitive API tokens, cloud keys, and private credentials directly into DOM trees, script bundles, or configuration payloads. Traditional security scanners require uploading proprietary source code or logs to third-party SaaS servers, introducing compliance violations and privacy risks. RedTerminal performs **zero-trust secret scanning 100% client-side** using pure C pointer arithmetic and Shannon entropy calculation without transmitting a single byte to external servers.
+Modern single-page applications and web APIs frequently leak sensitive API tokens, cloud keys, and private credentials directly into DOM trees, script bundles, or configuration payloads. Traditional security scanners require uploading proprietary source code or logs to third-party SaaS servers, introducing compliance violations and privacy risks. Kosh performs **zero-trust secret scanning 100% client-side** using pure C pointer arithmetic and Shannon entropy calculation without transmitting a single byte to external servers.
 
 ### 2. Browser Memory Exhaustion on Massive Files
-Uploading or parsing multi-hundred-megabyte or gigabyte-scale datasets in the browser normally causes out-of-memory tab crashes due to monolithic JavaScript string and ArrayBuffer buffering. RedTerminal enforces a **bounded 5MB slice streaming pipeline** with the browser's `File.slice()` API. Each 5MB chunk is transferred to WASM linear memory, processed by a pure C engine, and immediately freed via `Module._free()`, maintaining a strictly flat $\le 5\text{MB}$ RAM footprint regardless of file size.
+Uploading or parsing multi-hundred-megabyte or gigabyte-scale datasets in the browser normally causes out-of-memory tab crashes due to monolithic JavaScript string and ArrayBuffer buffering. Kosh enforces a **bounded 5MB slice streaming pipeline** with the browser's `File.slice()` API. Each 5MB chunk is transferred to WASM linear memory, processed by a pure C engine, and immediately freed via `Module._free()`, maintaining a strictly flat $\le 5\text{MB}$ RAM footprint regardless of file size.
 
 ### 3. Infrastructure Friction for Tabular Data Analysis
-Querying CSV files with SQL typically requires spinning up database servers (PostgreSQL/MySQL), setting up Docker containers, or uploading data to third-party cloud spreadsheet services. RedTerminal provides an **ephemeral in-memory CSV-to-SQL cruncher** powered by a standalone `sqlite3.wasm` drop-in. It provisions a `:memory:` database inside WebAssembly that executes standard SQL queries client-side and vanishes completely the moment the browser tab is closed.
+Querying CSV files with SQL typically requires spinning up database servers (PostgreSQL/MySQL), setting up Docker containers, or uploading data to third-party cloud spreadsheet services. Kosh provides an **ephemeral in-memory CSV-to-SQL cruncher** powered by a standalone `sqlite3.wasm` drop-in. It provisions a `:memory:` database inside WebAssembly that executes standard SQL queries client-side and vanishes completely the moment the browser tab is closed.
 
 ### 4. Webpage Scraping and DOM Clutter
-Web pages are laden with ad tracking scripts and complex nested structures. RedTerminal combines a server-side Go CORS-bypass proxy with pure C pointer parsing to scrape any URL, isolate tables into RFC 4180 CSV files, and filter ad blocks without overhead from heavy JavaScript DOM parsers.
+Web pages are laden with ad tracking scripts and complex nested structures. Kosh combines a server-side Go CORS-bypass proxy with pure C pointer parsing to scrape any URL, isolate tables into RFC 4180 CSV files, and filter ad blocks without overhead from heavy JavaScript DOM parsers.
 
 ---
 
@@ -79,7 +79,7 @@ Web pages are laden with ad tracking scripts and complex nested structures. RedT
 - **Ephemeral & Private Data Crunching:** Query sensitive internal, financial, or medical CSV files with standard SQL (`SELECT`, `JOIN`, `GROUP BY`, `WHERE`) with zero disk footprint and zero server telemetry.
 - **Massive Dataset Ingestion:** Stream multi-gigabyte log dumps and binary files through WebAssembly with real-time UI progress indicators and flat RAM usage.
 - **In-Browser Web Scraping:** Scrape external sites through the Go CORS proxy and pipe raw HTML directly into the C filter or secret scanner (`fetch <url> | filter <kw>` or `fetch <url> | scan`).
-- **DevTools Browser Overlay:** Toggle RedTerminal on any active webpage via the Manifest V3 browser extension to audit DOM nodes, extract tables into downloadable CSVs, and purge tracking scripts.
+- **DevTools Browser Overlay:** Toggle Kosh on any active webpage via the Manifest V3 browser extension to audit DOM nodes, extract tables into downloadable CSVs, and purge tracking scripts.
 
 ---
 
@@ -122,7 +122,7 @@ $$H = -\sum_{i=0}^{255} P(c_i) \log_2 P(c_i)$$
 Tokens with high character diversity preceded by sensitive assignment keywords (`secret=`, `key=`, `token=`, `auth=`) or possessing high entropy ($H \ge 4.2$) across mixed character sets are flagged as vulnerabilities and printed directly in **red text** (`#ef4444`) in the terminal UI.
 
 ### 3. Bounded 5MB Stream Chunking Pipeline
-For massive file uploads, RedTerminal slices files into strictly 5MB segments:
+For massive file uploads, Kosh slices files into strictly 5MB segments:
 
 ```mermaid
 sequenceDiagram
@@ -168,7 +168,7 @@ To keep this document focused on system architecture and capabilities, detailed 
 
 ## Deployment & Build
 
-RedTerminal is live at [**redterminal.onrender.com**](https://redterminal.onrender.com). It runs as a stateless Docker container defined in [`Dockerfile`](Dockerfile) and orchestrated via [`render.yaml`](render.yaml).
+Kosh is live at [**kosh.onrender.com**](https://kosh.onrender.com). It runs as a stateless Docker container defined in [`Dockerfile`](Dockerfile) and orchestrated via [`render.yaml`](render.yaml).
 
 ### Build Directives
 
@@ -176,7 +176,7 @@ RedTerminal is live at [**redterminal.onrender.com**](https://redterminal.onrend
 ```bash
 make
 ```
-Compiles the `redterm` native executable for process lifecycle management and POSIX thread scheduling.
+Compiles the `kosh` native executable for process lifecycle management and POSIX thread scheduling.
 
 #### 2. Run Test Suites
 ```bash
@@ -191,7 +191,7 @@ go test -v ./...
 ```bash
 make build-wasm
 ```
-Compiles all C sources in `src/` via Emscripten (`emcc`) into `public/redterm.js` and `public/redterm.wasm`.
+Compiles all C sources in `src/` via Emscripten (`emcc`) into `public/kosh.js` and `public/kosh.wasm`.
 
 #### 4. Run Web Application
 ```bash
@@ -203,7 +203,7 @@ make run
 
 ## License
 
-RedTerminal is licensed under the custom [**Voxion Labs Proprietary Research License (VL-PRL)**](LICENSE). See the full terms, operational parameters, and grant of access in the [LICENSE](LICENSE) file.
+Kosh is licensed under the custom [**Voxion Labs Proprietary Research License (VL-PRL)**](LICENSE) (Local Repository Annex, governed by the supreme **VL-MPL**). See the full terms, operational parameters, and grant of access in the [LICENSE](LICENSE) file.
 
 ---
 <div align="center">

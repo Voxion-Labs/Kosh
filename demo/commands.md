@@ -1,6 +1,6 @@
-# RedTerminal Command Reference
+# Kosh Command Reference
 
-This document defines the complete command surface for RedTerminal across its native POSIX shell and WebAssembly browser terminal interface.
+This document defines the complete command surface for Kosh across its native POSIX shell and WebAssembly browser terminal interface.
 
 ---
 
@@ -13,7 +13,7 @@ This document defines the complete command surface for RedTerminal across its na
 | `pause` | Native | Suspends process execution; freezes CPU time counter. | `<pid>` (integer) |
 | `resume` | Native | Restores suspended process to active execution. | `<pid>` (integer) |
 | `ps` | Native / Web | Dumps active Process Control Block records. | None |
-| `logs` | Native | Streams raw events from `redterm.log`. | None |
+| `logs` | Native | Streams raw events from `kosh.log`. | None |
 | `nuke-ads` | Extension / Web | Queries and purges common ad/banner DOM selectors from host page. | None |
 | `extract-tables` | Extension / Web | Parses all `<table>` elements into CSV and triggers automated download. | None |
 | `fetch <url> \| filter <kw>` | Web | Scrapes URL via Go CORS proxy and extracts matching lines via WASM log filter. | `<url>` and `<keyword>` |
@@ -89,7 +89,7 @@ This document defines the complete command surface for RedTerminal across its na
 
 #### `logs`
 - **Syntax:** `logs`
-- **Description:** Flushes and outputs historical records from `redterm.log`.
+- **Description:** Flushes and outputs historical records from `kosh.log`.
 - **Format:** `[YYYY-MM-DD HH:MM:SS] [LEVEL] <message>`
 
 ---
@@ -149,7 +149,7 @@ This document defines the complete command surface for RedTerminal across its na
 
 #### `fetch <url> | filter <keyword>`
 - **Syntax:** `fetch <url> | filter <keyword>`
-- **Description:** Scrapes any web URL via the RedTerminal Go CORS proxy and filters matching lines via WASM `filter_logs`.
+- **Description:** Scrapes any web URL via the Kosh Go CORS proxy and filters matching lines via WASM `filter_logs`.
 - **Parameters:**
   - `<url>`: Target URL to fetch raw HTML from.
   - `<keyword>`: Substring term to search for across lines.

@@ -2,8 +2,8 @@
 .github
 *.exe
 obj/
-redterm
-redterm.log
+kosh
+kosh.log
 tests/
 include/
 src/

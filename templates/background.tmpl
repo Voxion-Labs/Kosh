@@ -1,5 +1,5 @@
 /**
- * RedTerminal - Cross-Browser Background Service Worker (Manifest V3)
+ * Kosh - Cross-Browser Background Service Worker (Manifest V3)
  * Compatible with Chromium (Chrome, Edge, Brave, Opera) and Firefox (Gecko).
  */
 
@@ -27,7 +27,7 @@ if (ext.action && ext.action.onClicked) {
                     });
                 }
             } catch (injectErr) {
-                console.error('RedTerminal: Script injection failed:', injectErr);
+                console.error('Kosh: Script injection failed:', injectErr);
             }
         }
     });
@@ -51,7 +51,7 @@ if (ext.commands && ext.commands.onCommand) {
                             });
                         }
                     } catch (injectErr) {
-                        console.error('RedTerminal: Keyboard injection failed:', injectErr);
+                        console.error('Kosh: Keyboard injection failed:', injectErr);
                     }
                 }
             }

@@ -1,6 +1,6 @@
-# RedTerminal Architecture
+# Kosh Architecture
 
-RedTerminal is structured as a dual-target systems environment. It operates natively as a POSIX-compliant C executable for operating system process lifecycle simulation and compiles to WebAssembly (WASM) via Emscripten for client-side execution, backed by a Go standard library HTTP service deployed live at [redterminal.onrender.com](https://redterminal.onrender.com).
+Kosh is structured as a dual-target systems environment. It operates natively as a POSIX-compliant C executable for operating system process lifecycle simulation and compiles to WebAssembly (WASM) via Emscripten for client-side execution, backed by a Go standard library HTTP service deployed live at [kosh.onrender.com](https://kosh.onrender.com).
 
 ---
 
@@ -26,7 +26,7 @@ flowchart TD
 
     subgraph WasmLayer ["WebAssembly Execution Core"]
         direction TB
-        subgraph CModules ["Compiled C11 WASM Core (redterm.wasm)"]
+        subgraph CModules ["Compiled C11 WASM Core (kosh.wasm)"]
             Scanner["Zero-Trust Scanner (scanner.c)<br/>Sliding Window + Shannon Entropy"]
             StreamChunk["Stream Processor (stream.c)<br/>5MB Bounded Chunking + FNV-1a"]
             HTMLParser["DOM Parser (html_parser.c)<br/>Pointer Tag Extraction & Table CSV"]
@@ -41,11 +41,11 @@ flowchart TD
         end
     end
 
-    subgraph NativeCore ["Native POSIX Subsystem (redterm)"]
+    subgraph NativeCore ["Native POSIX Subsystem (kosh)"]
         direction TB
         PCB["Process Manager (process.c)<br/>Static 256-PCB Table"]
         Sched["CPU Scheduler (scheduler.c)<br/>Dedicated Worker Thread"]
-        Logger["Async Logger (logger.c)<br/>Mutex-Protected redterm.log"]
+        Logger["Async Logger (logger.c)<br/>Mutex-Protected kosh.log"]
         Shell["REPL Shell (shell.c)"]
         Shell --> PCB
         Sched --> PCB
@@ -69,7 +69,7 @@ flowchart TD
 | :--- | :--- | :--- | :--- |
 | **Process Manager** | `include/process.h`<br>`src/process.c` | Tracks process control blocks (PCBs) and enforces state transitions. | Static table of 256 `pcb_t` records; synchronised via `pthread_mutex_t pt_mutex`. |
 | **Scheduler** | `include/scheduler.h`<br>`src/scheduler.c` | Simulates CPU time distribution in 1-second intervals. | Spawns a background worker thread (`pthread_create`); increments CPU time of active `RUNNING` records. |
-| **Logger** | `include/logger.h`<br>`src/logger.c` | Thread-safe asynchronous event logging to `redterm.log`. | Guarded by `log_mutex`; writes formatted ISO-like timestamps with severity levels (`INFO`, `WARN`, `ERROR`). |
+| **Logger** | `include/logger.h`<br>`src/logger.c` | Thread-safe asynchronous event logging to `kosh.log`. | Guarded by `log_mutex`; writes formatted ISO-like timestamps with severity levels (`INFO`, `WARN`, `ERROR`). |
 | **Native Shell** | `include/shell.h`<br>`src/shell.c` | Interactive command-line REPL for the native binary. | Standard I/O tokenisation via `fgets` and string manipulation; drives process management calls. |
 | **Core Utilities** | `include/utils.h`<br>`src/utils.c` | String sanitisation, PID parsing, and mock buffer processing. | Pure C helper functions and exported `process_data` WASM hook. |
 
@@ -91,7 +91,7 @@ flowchart TD
 | :--- | :--- | :--- |
 | **Go Web Server & CORS Proxy** | `main.go` | Go standard library HTTP file server (`:8080`) routing static assets, handling `/ping` health checks, and providing `/proxy?url=` CORS-bypassing scraping. |
 | **Terminal Client** | `public/index.html`<br>`public/app.js` | Zero-dependency terminal emulator handling raw key events, history navigation, ANSI rendering, and Emscripten WASM memory bridge (`HEAPU8`). |
-| **Extension Overlay** | `manifest.json`<br>`content.js`<br>`background.js` | Cross-browser Manifest V3 extension injecting RedTerminal as an isolated Shadow DOM overlay on any active webpage. |
+| **Extension Overlay** | `manifest.json`<br>`content.js`<br>`background.js` | Cross-browser Manifest V3 extension injecting Kosh as an isolated Shadow DOM overlay on any active webpage. |
 | **HTMX Polling** | `public/index.html` | Background heartbeat verification issuing `GET /ping` requests every 30 seconds to confirm server availability. |
 
 ---

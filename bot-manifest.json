@@ -14,10 +14,10 @@
     ]
   },
   "ledger": {
-    "last_commit_sha": "346993cda91cbee44092a5b29650b0ccd0542e80",
-    "last_commit_message": "feat(dsa): implement C11 DSA core, BMH filter, Trie scanner, CSV FSM, and update live Kosh URL",
+    "last_commit_sha": "b6ab1346dd34469863e73d1b68b31372647ca397",
+    "last_commit_message": "feat(shell): add C11 quote-aware Unix pipe evaluator, forensic wipe, and unit tests",
     "last_commit_author": "R-Jena",
-    "last_updated_utc": "2026-12-04T06:52:34Z",
+    "last_updated_utc": "2026-12-04T06:55:00Z",
     "build_status": "verified",
     "system_architecture": {
       "core_engine": "C11 (WebAssembly)",

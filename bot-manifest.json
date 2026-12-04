@@ -14,10 +14,10 @@
     ]
   },
   "ledger": {
-    "last_commit_sha": "2deba327cc57fac3710ffa375615c33cbde9037b",
-    "last_commit_message": "chore: rebrand RedTerminal to Kosh, update logo, render.yaml, and VL-PRL license",
+    "last_commit_sha": "bdf64bd0488696b7504635ee304e087250180e48",
+    "last_commit_message": "docs(c): add VL-PRL/VL-MPL license headers and Doxygen docstrings across C modules",
     "last_commit_author": "R-Jena",
-    "last_updated_utc": "2026-12-04T06:30:44Z",
+    "last_updated_utc": "2026-12-04T06:35:56Z",
     "build_status": "verified",
     "system_architecture": {
       "core_engine": "C11 (WebAssembly)",

@@ -1,3 +1,18 @@
+/**
+ * @file stream.h
+ * @brief Bounded 5MB slice streaming processor and FNV-1a checksum accumulator.
+ *
+ * Copyright (c) 2026 Rudranarayan Jena & Voxion Labs. All Rights Reserved.
+ *
+ * Licensed under the Voxion Labs Proprietary Research License (VL-PRL)
+ * Local Repository Annex, strictly governed by the overarching
+ * Voxion Labs Master Proprietary License (VL-MPL).
+ *
+ * Strictly localized, non-commercial, offline viewing for academic review only.
+ * NO Modification, NO Distribution, NO Commercial or SaaS Deployment.
+ * See the LICENSE file in the repository root for full terms.
+ */
+
 #ifndef STREAM_H
 #define STREAM_H
 

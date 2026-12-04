@@ -1,3 +1,18 @@
+/**
+ * @file filter.c
+ * @brief Newline-isolated pointer-based log filtering implementation.
+ *
+ * Copyright (c) 2026 Rudranarayan Jena & Voxion Labs. All Rights Reserved.
+ *
+ * Licensed under the Voxion Labs Proprietary Research License (VL-PRL)
+ * Local Repository Annex, strictly governed by the overarching
+ * Voxion Labs Master Proprietary License (VL-MPL).
+ *
+ * Strictly localized, non-commercial, offline viewing for academic review only.
+ * NO Modification, NO Distribution, NO Commercial or SaaS Deployment.
+ * See the LICENSE file in the repository root for full terms.
+ */
+
 #include "filter.h"
 #include <stdlib.h>
 #include <string.h>

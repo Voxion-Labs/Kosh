@@ -21,6 +21,7 @@
 #include "stream.h"
 #include "utils.h"
 #include "validator.h"
+#include "xray.h"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -180,6 +181,7 @@ static char* build_help_text(void) {
         "  hash [text]       - FIPS 180-4 SHA-256 hex digest (supports pipe stdin)\n"
         "  check [json]      - Single-pass AST-free JSON syntax validator\n"
         "  table             - Format CSV stdin as aligned ASCII terminal table\n"
+        "  magic | hexdump | strings | entropy-map - Binary X-Ray inspection\n"
         "  wipe | zeroize    - Scrub stream state & transient scratch buffers\n"
         "  ps | info | ping | echo [text]\n"
         "Pipe syntax: cmd1 | cmd2 | cmd3  (e.g. extract script | scan)\n"
@@ -330,6 +332,13 @@ static char* eval_stage(const pipe_stage_t *st, const char *input) {
     if (strcmp(cmd, "table") == 0) {
         const char *target = (arg[0] != '\0') ? arg : in;
         return format_csv_table(target);
+    }
+    if (strcmp(cmd, "magic") == 0 || strcmp(cmd, "hexdump") == 0 ||
+        strcmp(cmd, "strings") == 0 || strcmp(cmd, "entropy-map") == 0 ||
+        strcmp(cmd, "xray") == 0) {
+        const char *target = (arg[0] != '\0') ? arg : in;
+        const char *mode = (strcmp(cmd, "xray") == 0) ? "all" : cmd;
+        return xray_inspect((const uint8_t*)target, strlen(target), mode);
     }
 
     char err[192];

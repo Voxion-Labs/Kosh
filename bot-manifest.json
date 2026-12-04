@@ -14,10 +14,10 @@
     ]
   },
   "ledger": {
-    "last_commit_sha": "c878fcf70e31ec35462333ac5de5d93249a08778",
-    "last_commit_message": "chore: purge legacy JS test harness and clean stray directories",
-    "last_commit_author": "liambrooks-lab",
-    "last_updated_utc": "2026-11-07T09:43:03Z",
+    "last_commit_sha": "2deba327cc57fac3710ffa375615c33cbde9037b",
+    "last_commit_message": "chore: rebrand RedTerminal to Kosh, update logo, render.yaml, and VL-PRL license",
+    "last_commit_author": "R-Jena",
+    "last_updated_utc": "2026-12-04T06:30:44Z",
     "build_status": "verified",
     "system_architecture": {
       "core_engine": "C11 (WebAssembly)",

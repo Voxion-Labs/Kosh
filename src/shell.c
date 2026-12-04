@@ -88,6 +88,9 @@ void shell_run(void) {
             continue;
         }
 
+        char raw_cmd[MAX_CMD_LEN];
+        memcpy(raw_cmd, input, sizeof(raw_cmd));
+
         // Parse command and argument
         char *cmd = input;
         char *arg = strchr(input, ' ');
@@ -103,6 +106,11 @@ void shell_run(void) {
             break;
         } else if (strcmp(cmd, "help") == 0) {
             print_help();
+            char *pipe_help = shell_eval("help", NULL);
+            if (pipe_help) {
+                printf("\n%s", pipe_help);
+                free(pipe_help);
+            }
         } else if (strcmp(cmd, "ps") == 0) {
             print_ps();
         } else if (strcmp(cmd, "logs") == 0) {
@@ -140,7 +148,12 @@ void shell_run(void) {
                 }
             }
         } else {
-            printf("Unknown command: '%s'. Type 'help' for a list of commands.\n", cmd);
+            char *res = shell_eval(raw_cmd, NULL);
+            if (res) {
+                size_t rlen = strlen(res);
+                printf("%s%s", res, (rlen > 0 && res[rlen - 1] == '\n') ? "" : "\n");
+                free(res);
+            }
         }
     }
 }

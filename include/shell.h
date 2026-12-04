@@ -16,7 +16,29 @@
 #ifndef SHELL_H
 #define SHELL_H
 
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#else
+#ifndef EMSCRIPTEN_KEEPALIVE
+#define EMSCRIPTEN_KEEPALIVE
+#endif
+#endif
+
 #include <stdbool.h>
+
+/**
+ * @brief Evaluates a Kosh command line (including multi-stage '|' pipelines)
+ *        using pure C11 pointer-to-pointer execution inside WASM or native memory.
+ *
+ * Supported pipeline commands include: extract, extract-tables, nuke-ads,
+ * filter, scan, b64, hash, check, table, wipe, ps, info, ping, echo, help.
+ *
+ * @param cmd        Null-terminated command string (e.g. "extract script | scan").
+ * @param stdin_data Optional null-terminated initial input buffer (may be NULL).
+ * @return Newly allocated null-terminated output buffer (caller frees via free()).
+ */
+EMSCRIPTEN_KEEPALIVE
+char* shell_eval(const char *cmd, const char *stdin_data);
 
 /**
  * @brief Initializes shell state and logs startup.

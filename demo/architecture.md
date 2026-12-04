@@ -1,6 +1,6 @@
 # Kosh Architecture
 
-Kosh is structured as a dual-target systems environment. It operates natively as a POSIX-compliant C executable for operating system process lifecycle simulation and compiles to WebAssembly (WASM) via Emscripten for client-side execution, backed by a Go standard library HTTP service deployed live at [kosh.onrender.com](https://kosh.onrender.com).
+Kosh is structured as a dual-target systems environment. It operates natively as a POSIX-compliant C executable for operating system process lifecycle simulation and compiles to WebAssembly (WASM) via Emscripten for client-side execution, backed by a Go standard library HTTP service deployed live at [voxion-kosh.onrender.com](https://voxion-kosh.onrender.com/).
 
 ---
 

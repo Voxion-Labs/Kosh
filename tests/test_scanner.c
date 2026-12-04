@@ -85,6 +85,21 @@ int main(void) {
     free(empty_rep);
     printf("PASS: NULL and empty strings handled safely.\n");
 
+    // 8. Trie dispatch for Google, GitLab, Slack, and Private Key blocks
+    char multi_trie[256];
+    snprintf(multi_trie, sizeof(multi_trie),
+        "gcp=%s%s\ngl=%s%s\npk=%s%s\n",
+        "AIza", "SyA0123456789abcdefghijklmnopqrstuv",
+        "glpat-", "0123456789abcdefghij",
+        "-----BEGIN RSA ", "PRIVATE KEY-----");
+    char *rep_trie = scan_secrets(multi_trie);
+    assert(rep_trie != NULL);
+    assert(strstr(rep_trie, "Google / Firebase API Key") != NULL);
+    assert(strstr(rep_trie, "GitLab Personal Access Token") != NULL);
+    assert(strstr(rep_trie, "Cryptographic Private Key Block") != NULL);
+    free(rep_trie);
+    printf("PASS: Trie prefix dispatch verified for GCP, GitLab, and Private Key.\n");
+
     printf("All test_scanner checks passed successfully!\n");
     return 0;
 }

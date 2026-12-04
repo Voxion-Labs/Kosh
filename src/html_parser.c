@@ -14,71 +14,12 @@
  */
 
 #include "html_parser.h"
+#include "utils.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stdbool.h>
 #include <ctype.h>
-
-// Dynamic buffer structure for safe pointer-based output accumulation
-typedef struct {
-    char *data;
-    size_t size;
-    size_t cap;
-} ByteBuffer;
-
-static inline void buf_init(ByteBuffer *b, size_t initial_cap) {
-    if (initial_cap < 64) initial_cap = 64;
-    b->data = (char*)malloc(initial_cap);
-    b->size = 0;
-    b->cap = b->data ? initial_cap : 0;
-    if (b->data) b->data[0] = '\0';
-}
-
-static inline void buf_ensure_cap(ByteBuffer *b, size_t extra) {
-    if (b->size + extra + 1 > b->cap) {
-        size_t new_cap = (b->cap == 0) ? 128 : b->cap * 2;
-        while (new_cap < b->size + extra + 1) {
-            new_cap *= 2;
-        }
-        char *new_data = (char*)realloc(b->data, new_cap);
-        if (new_data) {
-            b->data = new_data;
-            b->cap = new_cap;
-        }
-    }
-}
-
-static inline void buf_append_bytes(ByteBuffer *b, const char *src, size_t len) {
-    if (!src || len == 0) return;
-    buf_ensure_cap(b, len);
-    if (!b->data) return;
-    memcpy(b->data + b->size, src, len);
-    b->size += len;
-    b->data[b->size] = '\0';
-}
-
-static inline void buf_append_char(ByteBuffer *b, char c) {
-    buf_ensure_cap(b, 1);
-    if (!b->data) return;
-    b->data[b->size++] = c;
-    b->data[b->size] = '\0';
-}
-
-static inline void buf_append_str(ByteBuffer *b, const char *str) {
-    if (!str) return;
-    buf_append_bytes(b, str, strlen(str));
-}
-
-static inline char* buf_detach(ByteBuffer *b) {
-    if (!b->data) {
-        char *empty = (char*)malloc(1);
-        if (empty) *empty = '\0';
-        return empty;
-    }
-    char *shrunk = (char*)realloc(b->data, b->size + 1);
-    return shrunk ? shrunk : b->data;
-}
 
 // Case-insensitive ASCII tag name match using pure pointer arithmetic
 static inline bool match_tag_name(const char *p, const char *tag_name, size_t tag_len) {
@@ -125,13 +66,14 @@ char* extract_tables_csv(char *raw_html) {
         return empty;
     }
 
-    ByteBuffer out;
-    buf_init(&out, 1024);
+    strbuf_t out;
+    if (!strbuf_init(&out, 1024)) return NULL;
 
     const char *p = raw_html;
+    const char *html_end = raw_html + strlen(raw_html);
     int table_count = 0;
 
-    while (*p) {
+    while (p < html_end && *p) {
         // Find opening <table tag
         if (*p == '<' && *(p + 1) != '/' && match_tag_name(p + 1, "table", 5)) {
             const char *table_gt = find_tag_close_bracket(p + 6);
@@ -142,11 +84,11 @@ char* extract_tables_csv(char *raw_html) {
 
             table_count++;
             if (table_count > 1) {
-                buf_append_str(&out, "\n");
+                strbuf_append_cstr(&out, "\n");
             }
             char header_banner[64];
             int banner_len = snprintf(header_banner, sizeof(header_banner), "=== Table %d ===\n", table_count);
-            buf_append_bytes(&out, header_banner, (size_t)banner_len);
+            strbuf_append(&out, header_banner, (size_t)banner_len);
 
             // Find matching </table>
             const char *tbl_content = table_gt + 1;
@@ -220,28 +162,26 @@ char* extract_tables_csv(char *raw_html) {
                                 }
 
                                 // Extract plain text stripping inner tags
-                                ByteBuffer cell_buf;
-                                buf_init(&cell_buf, 64);
+                                strbuf_t cell_buf;
+                                strbuf_init(&cell_buf, 64);
                                 const char *txt = cell_content;
                                 while (txt < cell_close) {
                                     if (*txt == '<') {
-                                        // Skip inner HTML tags (e.g. <b>, <span>, <a>)
                                         while (txt < cell_close && *txt != '>') txt++;
                                         if (txt < cell_close && *txt == '>') txt++;
                                         continue;
                                     }
-                                    // Collapse extra whitespaces
                                     if (*txt == '\r' || *txt == '\n' || *txt == '\t') {
-                                        buf_append_char(&cell_buf, ' ');
+                                        strbuf_append_char(&cell_buf, ' ');
                                     } else {
-                                        buf_append_char(&cell_buf, *txt);
+                                        strbuf_append_char(&cell_buf, *txt);
                                     }
                                     txt++;
                                 }
 
                                 // Trim cell string
-                                char *raw_cell = buf_detach(&cell_buf);
-                                char *start = raw_cell;
+                                char *raw_cell = strbuf_detach(&cell_buf);
+                                char *start = raw_cell ? raw_cell : "";
                                 while (*start == ' ') start++;
                                 size_t clen = strlen(start);
                                 while (clen > 0 && start[clen - 1] == ' ') {
@@ -249,25 +189,25 @@ char* extract_tables_csv(char *raw_html) {
                                 }
 
                                 if (!first_cell) {
-                                    buf_append_char(&out, ',');
+                                    strbuf_append_char(&out, ',');
                                 }
                                 first_cell = false;
 
                                 // Quote escape if needed
                                 bool needs_quotes = (strchr(start, ',') != NULL || strchr(start, '"') != NULL || strchr(start, '\n') != NULL);
                                 if (needs_quotes) {
-                                    buf_append_char(&out, '"');
+                                    strbuf_append_char(&out, '"');
                                     for (size_t k = 0; k < clen; k++) {
                                         if (start[k] == '"') {
-                                            buf_append_char(&out, '"');
-                                            buf_append_char(&out, '"');
+                                            strbuf_append_char(&out, '"');
+                                            strbuf_append_char(&out, '"');
                                         } else {
-                                            buf_append_char(&out, start[k]);
+                                            strbuf_append_char(&out, start[k]);
                                         }
                                     }
-                                    buf_append_char(&out, '"');
+                                    strbuf_append_char(&out, '"');
                                 } else {
-                                    buf_append_bytes(&out, start, clen);
+                                    strbuf_append(&out, start, clen);
                                 }
                                 free(raw_cell);
 
@@ -279,7 +219,7 @@ char* extract_tables_csv(char *raw_html) {
                     }
 
                     if (!first_cell) {
-                        buf_append_char(&out, '\n');
+                        strbuf_append_char(&out, '\n');
                     }
                     tr_scan = tr_close;
                     continue;
@@ -287,13 +227,13 @@ char* extract_tables_csv(char *raw_html) {
                 tr_scan++;
             }
 
-            p = (tbl_close < raw_html + strlen(raw_html)) ? tbl_close : p + 1;
+            p = (tbl_close < html_end) ? tbl_close : p + 1;
             continue;
         }
         p++;
     }
 
-    return buf_detach(&out);
+    return strbuf_detach(&out);
 }
 
 /**
@@ -336,8 +276,8 @@ char* extract_page_data(char *raw_html, char *target_tag) {
         return empty;
     }
 
-    ByteBuffer out;
-    buf_init(&out, strlen(raw_html) / 2 + 128);
+    strbuf_t out;
+    if (!strbuf_init(&out, strlen(raw_html) / 2 + 128)) return NULL;
 
     const char *p = raw_html;
 
@@ -382,15 +322,14 @@ char* extract_page_data(char *raw_html, char *target_tag) {
                     }
 
                     if (!block_end) {
-                        // Unclosed tag: capture to end of scan
                         block_end = scan;
                     }
                 }
 
                 // Append extracted tag block using pointer arithmetic
                 size_t block_len = (size_t)(block_end - open_tag_start);
-                buf_append_bytes(&out, open_tag_start, block_len);
-                buf_append_char(&out, '\n');
+                strbuf_append(&out, open_tag_start, block_len);
+                strbuf_append_char(&out, '\n');
 
                 p = block_end;
                 continue;
@@ -399,5 +338,279 @@ char* extract_page_data(char *raw_html, char *target_tag) {
         p++;
     }
 
-    return buf_detach(&out);
+    return strbuf_detach(&out);
+}
+
+// -------------------------------------------------------------
+// Deterministic RFC 4180 CSV FSM & Aligned ASCII Table Formatter
+// -------------------------------------------------------------
+typedef enum {
+    CSV_FIELD_START = 0,
+    CSV_IN_UNQUOTED,
+    CSV_IN_QUOTED,
+    CSV_QUOTE_ESCAPE
+} csv_fsm_state_t;
+
+typedef struct {
+    char **cells;
+    size_t count;
+    size_t cap;
+} csv_row_t;
+
+typedef struct {
+    csv_row_t *rows;
+    size_t count;
+    size_t cap;
+    size_t max_cols;
+} csv_table_t;
+
+static void csv_table_free(csv_table_t *tbl) {
+    if (!tbl || !tbl->rows) return;
+    for (size_t r = 0; r < tbl->count; r++) {
+        for (size_t c = 0; c < tbl->rows[r].count; c++) {
+            free(tbl->rows[r].cells[c]);
+        }
+        free(tbl->rows[r].cells);
+    }
+    free(tbl->rows);
+    tbl->rows = NULL;
+    tbl->count = 0;
+    tbl->cap = 0;
+    tbl->max_cols = 0;
+}
+
+static bool csv_row_push_cell(csv_row_t *row, char *cell) {
+    if (row->count == row->cap) {
+        size_t new_cap = row->cap ? row->cap * 2 : 8;
+        char **next = (char**)realloc(row->cells, new_cap * sizeof(char*));
+        if (!next) return false;
+        row->cells = next;
+        row->cap = new_cap;
+    }
+    row->cells[row->count++] = cell;
+    return true;
+}
+
+static bool csv_table_push_row(csv_table_t *tbl, csv_row_t *row) {
+    // Skip completely empty single-cell rows
+    bool has_content = false;
+    for (size_t i = 0; i < row->count; i++) {
+        if (row->cells[i] && row->cells[i][0] != '\0') {
+            has_content = true;
+            break;
+        }
+    }
+    if (!has_content) {
+        for (size_t i = 0; i < row->count; i++) free(row->cells[i]);
+        free(row->cells);
+        row->cells = NULL;
+        row->count = 0;
+        row->cap = 0;
+        return true;
+    }
+
+    if (tbl->count == tbl->cap) {
+        size_t new_cap = tbl->cap ? tbl->cap * 2 : 16;
+        csv_row_t *next = (csv_row_t*)realloc(tbl->rows, new_cap * sizeof(csv_row_t));
+        if (!next) return false;
+        tbl->rows = next;
+        tbl->cap = new_cap;
+    }
+    if (row->count > tbl->max_cols) tbl->max_cols = row->count;
+    tbl->rows[tbl->count++] = *row;
+    row->cells = NULL;
+    row->count = 0;
+    row->cap = 0;
+    return true;
+}
+
+static char* trim_dup_cell(strbuf_t *sb) {
+    char *raw = strbuf_detach(sb);
+    if (!raw) return NULL;
+    strview_t v = sv_trim(sv_from_cstr(raw));
+    char *out = (char*)malloc(v.len + 1);
+    if (out) {
+        if (v.len > 0) memcpy(out, v.ptr, v.len);
+        out[v.len] = '\0';
+    }
+    free(raw);
+    return out;
+}
+
+EMSCRIPTEN_KEEPALIVE
+char* format_csv_table(const char *csv_text) {
+    if (!csv_text || *csv_text == '\0') {
+        char *empty = (char*)malloc(1);
+        if (empty) *empty = '\0';
+        return empty;
+    }
+
+    csv_table_t tbl = { NULL, 0, 0, 0 };
+    csv_row_t row = { NULL, 0, 0 };
+    strbuf_t cell;
+    if (!strbuf_init(&cell, 64)) return NULL;
+
+    csv_fsm_state_t state = CSV_FIELD_START;
+    const char *p = csv_text;
+
+    while (*p) {
+        char c = *p;
+        switch (state) {
+            case CSV_FIELD_START:
+                if (c == '"') {
+                    state = CSV_IN_QUOTED;
+                } else if (c == ',') {
+                    char *val = trim_dup_cell(&cell);
+                    if (!val || !csv_row_push_cell(&row, val) || !strbuf_init(&cell, 64)) {
+                        free(val);
+                        goto fail;
+                    }
+                } else if (c == '\r' || c == '\n') {
+                    if (c == '\r' && *(p + 1) == '\n') p++;
+                    char *val = trim_dup_cell(&cell);
+                    if (!val || !csv_row_push_cell(&row, val) || !csv_table_push_row(&tbl, &row) || !strbuf_init(&cell, 64)) {
+                        free(val);
+                        goto fail;
+                    }
+                } else {
+                    if (!strbuf_append_char(&cell, c)) goto fail;
+                    state = CSV_IN_UNQUOTED;
+                }
+                break;
+
+            case CSV_IN_UNQUOTED:
+                if (c == ',') {
+                    char *val = trim_dup_cell(&cell);
+                    if (!val || !csv_row_push_cell(&row, val) || !strbuf_init(&cell, 64)) {
+                        free(val);
+                        goto fail;
+                    }
+                    state = CSV_FIELD_START;
+                } else if (c == '\r' || c == '\n') {
+                    if (c == '\r' && *(p + 1) == '\n') p++;
+                    char *val = trim_dup_cell(&cell);
+                    if (!val || !csv_row_push_cell(&row, val) || !csv_table_push_row(&tbl, &row) || !strbuf_init(&cell, 64)) {
+                        free(val);
+                        goto fail;
+                    }
+                    state = CSV_FIELD_START;
+                } else {
+                    if (!strbuf_append_char(&cell, c)) goto fail;
+                }
+                break;
+
+            case CSV_IN_QUOTED:
+                if (c == '"') {
+                    state = CSV_QUOTE_ESCAPE;
+                } else {
+                    if (!strbuf_append_char(&cell, c)) goto fail;
+                }
+                break;
+
+            case CSV_QUOTE_ESCAPE:
+                if (c == '"') {
+                    if (!strbuf_append_char(&cell, '"')) goto fail;
+                    state = CSV_IN_QUOTED;
+                } else if (c == ',') {
+                    char *val = trim_dup_cell(&cell);
+                    if (!val || !csv_row_push_cell(&row, val) || !strbuf_init(&cell, 64)) {
+                        free(val);
+                        goto fail;
+                    }
+                    state = CSV_FIELD_START;
+                } else if (c == '\r' || c == '\n') {
+                    if (c == '\r' && *(p + 1) == '\n') p++;
+                    char *val = trim_dup_cell(&cell);
+                    if (!val || !csv_row_push_cell(&row, val) || !csv_table_push_row(&tbl, &row) || !strbuf_init(&cell, 64)) {
+                        free(val);
+                        goto fail;
+                    }
+                    state = CSV_FIELD_START;
+                } else {
+                    if (!strbuf_append_char(&cell, c)) goto fail;
+                    state = CSV_IN_UNQUOTED;
+                }
+                break;
+        }
+        p++;
+    }
+
+    if (cell.len > 0 || row.count > 0) {
+        char *val = trim_dup_cell(&cell);
+        if (!val || !csv_row_push_cell(&row, val) || !csv_table_push_row(&tbl, &row)) {
+            free(val);
+            goto fail;
+        }
+    } else {
+        strbuf_free(&cell);
+    }
+
+    if (tbl.count == 0 || tbl.max_cols == 0) {
+        csv_table_free(&tbl);
+        char *empty = (char*)malloc(1);
+        if (empty) *empty = '\0';
+        return empty;
+    }
+
+    size_t *widths = (size_t*)calloc(tbl.max_cols, sizeof(size_t));
+    if (!widths) {
+        csv_table_free(&tbl);
+        return NULL;
+    }
+
+    for (size_t c = 0; c < tbl.max_cols; c++) {
+        widths[c] = 3;
+    }
+    for (size_t r = 0; r < tbl.count; r++) {
+        for (size_t c = 0; c < tbl.rows[r].count; c++) {
+            size_t len = strlen(tbl.rows[r].cells[c]);
+            if (len > widths[c]) widths[c] = len;
+        }
+    }
+
+    strbuf_t out;
+    if (!strbuf_init(&out, 512)) {
+        free(widths);
+        csv_table_free(&tbl);
+        return NULL;
+    }
+
+    for (size_t r = 0; r < tbl.count; r++) {
+        for (size_t c = 0; c < tbl.max_cols; c++) {
+            const char *val = (c < tbl.rows[r].count && tbl.rows[r].cells[c][0] != '\0')
+                              ? tbl.rows[r].cells[c]
+                              : "";
+            size_t vlen = strlen(val);
+            strbuf_append(&out, val, vlen);
+            if (widths[c] > vlen) {
+                strbuf_append_repeat(&out, ' ', widths[c] - vlen);
+            }
+            if (c + 1 < tbl.max_cols) {
+                strbuf_append_cstr(&out, " | ");
+            }
+        }
+        strbuf_append_char(&out, '\n');
+
+        // Print separator line after header row
+        if (r == 0) {
+            for (size_t c = 0; c < tbl.max_cols; c++) {
+                strbuf_append_repeat(&out, '-', widths[c]);
+                if (c + 1 < tbl.max_cols) {
+                    strbuf_append_cstr(&out, "-+-");
+                }
+            }
+            strbuf_append_char(&out, '\n');
+        }
+    }
+
+    free(widths);
+    csv_table_free(&tbl);
+    return strbuf_detach(&out);
+
+fail:
+    strbuf_free(&cell);
+    for (size_t i = 0; i < row.count; i++) free(row.cells[i]);
+    free(row.cells);
+    csv_table_free(&tbl);
+    return NULL;
 }

@@ -14,14 +14,48 @@
  */
 
 #include "filter.h"
+#include "utils.h"
 #include <stdlib.h>
 #include <string.h>
 #include <stdbool.h>
 
 /**
- * Filter log lines containing a keyword using strict line-by-line pointer tracking.
- * Ensures lines are strictly parsed using '\n' boundaries before applying strstr,
- * guaranteeing that keywords are never matched across neighboring lines.
+ * @brief Builds a 256-entry Boyer-Moore-Horspool bad-character shift table.
+ */
+static void bmh_build_table(const char *pat, size_t pat_len, size_t shift[256]) {
+    for (size_t i = 0; i < 256; i++) {
+        shift[i] = pat_len;
+    }
+    for (size_t i = 0; i + 1 < pat_len; i++) {
+        shift[(unsigned char)pat[i]] = pat_len - 1 - i;
+    }
+}
+
+/**
+ * @brief Searches for `pat` inside bounded slice `[hay, hay + hay_len)` via BMH.
+ */
+static bool bmh_contains(const char *hay, size_t hay_len, const char *pat, size_t pat_len, const size_t shift[256]) {
+    if (pat_len == 0) return true;
+    if (hay_len < pat_len) return false;
+
+    size_t i = 0;
+    const size_t limit = hay_len - pat_len;
+    const size_t last = pat_len - 1;
+
+    while (i <= limit) {
+        size_t j = last;
+        while (hay[i + j] == pat[j]) {
+            if (j == 0) return true;
+            j--;
+        }
+        i += shift[(unsigned char)hay[i + last]];
+    }
+    return false;
+}
+
+/**
+ * Filter log lines containing a keyword using zero-copy line slices and BMH search.
+ * Ensures lines are strictly bounded by '\n', guaranteeing keywords never match across lines.
  *
  * @param input   Null-terminated input log buffer
  * @param keyword Null-terminated search term
@@ -45,7 +79,7 @@ char* filter_logs(const char *input, const char *keyword) {
     }
 
     // A keyword spanning across a newline boundary cannot match within any individual line
-    if (strchr(keyword, '\n') != NULL) {
+    if (memchr(keyword, '\n', strlen(keyword)) != NULL) {
         char *empty = (char*)malloc(1);
         if (empty) *empty = '\0';
         return empty;
@@ -58,54 +92,22 @@ char* filter_logs(const char *input, const char *keyword) {
         return empty;
     }
 
-    // Allocate temporary duplicate to isolate lines with null terminators for strstr
-    char *in_copy = (char*)malloc(in_len + 1);
-    if (!in_copy) return NULL;
-    memcpy(in_copy, input, in_len + 1);
+    size_t bmh_shift[256];
+    bmh_build_table(keyword, kw_len, bmh_shift);
 
-    // Allocate upper-bound buffer: filtered output is bounded by in_len + 2
-    char *out_buf = (char*)malloc(in_len + 2);
-    if (!out_buf) {
-        free(in_copy);
-        return NULL;
-    }
+    strbuf_t out;
+    if (!strbuf_init(&out, in_len / 4 + 64)) return NULL;
 
-    char *dst = out_buf;
-    char *p = in_copy;
-
-    // Strictly parse line-by-line using \n boundaries before applying strstr
-    while (*p) {
-        char *line_start = p;
-
-        // Traverse to line boundary using pointer tracking
-        while (*p && *p != '\n') {
-            p++;
-        }
-
-        bool has_newline = (*p == '\n');
-        if (has_newline) {
-            *p = '\0';
-        }
-
-        // Check if individual line contains keyword using strstr
-        if (strstr(line_start, keyword) != NULL) {
-            const char *src = line_start;
-            while (*src) {
-                *dst++ = *src++;
+    strview_t remaining = sv_from_parts(input, in_len);
+    strview_t line;
+    while (sv_split_next(&remaining, '\n', &line)) {
+        if (line.len >= kw_len && bmh_contains(line.ptr, line.len, keyword, kw_len, bmh_shift)) {
+            if (!strbuf_append(&out, line.ptr, line.len) || !strbuf_append_char(&out, '\n')) {
+                strbuf_free(&out);
+                return NULL;
             }
-            *dst++ = '\n';
-        }
-
-        if (has_newline) {
-            p++;
         }
     }
 
-    *dst = '\0';
-    free(in_copy);
-
-    // Shrink allocation to actual size
-    size_t actual_len = (size_t)(dst - out_buf);
-    char *shrunk = (char*)realloc(out_buf, actual_len + 1);
-    return shrunk ? shrunk : out_buf;
+    return strbuf_detach(&out);
 }

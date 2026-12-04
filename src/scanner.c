@@ -15,64 +15,13 @@
 
 #define __USE_MINGW_ANSI_STDIO 1
 #include "scanner.h"
+#include "utils.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stdbool.h>
+#include <stdint.h>
 #include <math.h>
-
-// Dynamic buffer structure for safe pointer-based output accumulation
-typedef struct {
-    char *data;
-    size_t size;
-    size_t cap;
-} ByteBuffer;
-
-static inline void buf_init(ByteBuffer *b, size_t initial_cap) {
-    if (initial_cap < 128) initial_cap = 128;
-    b->data = (char*)malloc(initial_cap);
-    b->size = 0;
-    b->cap = b->data ? initial_cap : 0;
-    if (b->data) b->data[0] = '\0';
-}
-
-static inline void buf_ensure_cap(ByteBuffer *b, size_t extra) {
-    if (b->size + extra + 1 > b->cap) {
-        size_t new_cap = (b->cap == 0) ? 256 : b->cap * 2;
-        while (new_cap < b->size + extra + 1) {
-            new_cap *= 2;
-        }
-        char *new_data = (char*)realloc(b->data, new_cap);
-        if (new_data) {
-            b->data = new_data;
-            b->cap = new_cap;
-        }
-    }
-}
-
-static inline void buf_append_bytes(ByteBuffer *b, const char *src, size_t len) {
-    if (!src || len == 0) return;
-    buf_ensure_cap(b, len);
-    if (!b->data) return;
-    memcpy(b->data + b->size, src, len);
-    b->size += len;
-    b->data[b->size] = '\0';
-}
-
-static inline void buf_append_str(ByteBuffer *b, const char *str) {
-    if (!str) return;
-    buf_append_bytes(b, str, strlen(str));
-}
-
-static inline char* buf_detach(ByteBuffer *b) {
-    if (!b->data) {
-        char *empty = (char*)malloc(1);
-        if (empty) *empty = '\0';
-        return empty;
-    }
-    char *shrunk = (char*)realloc(b->data, b->size + 1);
-    return shrunk ? shrunk : b->data;
-}
 
 // Pure pointer arithmetic character classifications
 static inline bool is_alphanumeric(char c) {
@@ -102,7 +51,99 @@ static inline bool is_token_delimiter(char c) {
            c == '&' || c == '?' || c == '|' || c == '\\';
 }
 
-// Shannon entropy calculation over [p, p + len) using natural log conversion
+// -------------------------------------------------------------
+// Precomputed Entropy Tables & O(L) Sliding-Window Histogram
+// -------------------------------------------------------------
+#define SLIDE_WIN_MAX 32
+static bool g_tables_ready = false;
+static double g_klog2k[SLIDE_WIN_MAX + 1];
+
+typedef enum {
+    RULE_NONE = 0,
+    RULE_AWS,
+    RULE_STRIPE,
+    RULE_GITHUB,
+    RULE_GITLAB,
+    RULE_SLACK,
+    RULE_GOOGLE,
+    RULE_PRIVKEY
+} secret_rule_t;
+
+#define MAX_TRIE_NODES 128
+static uint8_t g_trie_next[MAX_TRIE_NODES][128];
+static uint8_t g_trie_rule[MAX_TRIE_NODES];
+static uint8_t g_trie_count = 0;
+
+static void trie_insert(const char *prefix, secret_rule_t rule) {
+    uint8_t cur = 1;
+    for (const char *p = prefix; *p; p++) {
+        unsigned char c = (unsigned char)*p;
+        if (c >= 128) return;
+        if (g_trie_next[cur][c] == 0) {
+            if (g_trie_count + 1 >= MAX_TRIE_NODES) return;
+            g_trie_next[cur][c] = ++g_trie_count;
+        }
+        cur = g_trie_next[cur][c];
+    }
+    g_trie_rule[cur] = (uint8_t)rule;
+}
+
+static void scanner_init_tables(void) {
+    if (g_tables_ready) return;
+
+    const double ln2 = 0.693147180559945309417;
+    g_klog2k[0] = 0.0;
+    for (size_t k = 1; k <= SLIDE_WIN_MAX; k++) {
+        g_klog2k[k] = (double)k * (log((double)k) / ln2);
+    }
+
+    memset(g_trie_next, 0, sizeof(g_trie_next));
+    memset(g_trie_rule, 0, sizeof(g_trie_rule));
+    g_trie_count = 1; // Node 1 is root
+
+    trie_insert("AKIA", RULE_AWS);
+    trie_insert("ASIA", RULE_AWS);
+    trie_insert("ABIA", RULE_AWS);
+    trie_insert("ACCA", RULE_AWS);
+    trie_insert("sk_live_", RULE_STRIPE);
+    trie_insert("rk_live_", RULE_STRIPE);
+    trie_insert("sk_test_", RULE_STRIPE);
+    trie_insert("rk_test_", RULE_STRIPE);
+    trie_insert("ghp_", RULE_GITHUB);
+    trie_insert("gho_", RULE_GITHUB);
+    trie_insert("ghu_", RULE_GITHUB);
+    trie_insert("ghs_", RULE_GITHUB);
+    trie_insert("ghr_", RULE_GITHUB);
+    trie_insert("github_pat_", RULE_GITHUB);
+    trie_insert("glpat-", RULE_GITLAB);
+    trie_insert("xoxb-", RULE_SLACK);
+    trie_insert("xoxp-", RULE_SLACK);
+    trie_insert("xoxa-", RULE_SLACK);
+    trie_insert("AIza", RULE_GOOGLE);
+    trie_insert("-----BEGIN ", RULE_PRIVKEY);
+
+    g_tables_ready = true;
+}
+
+static secret_rule_t trie_match_prefix(const char *p, size_t remaining) {
+    uint8_t cur = 1;
+    secret_rule_t matched = RULE_NONE;
+    size_t limit = remaining < 16 ? remaining : 16;
+
+    for (size_t i = 0; i < limit; i++) {
+        unsigned char c = (unsigned char)p[i];
+        if (c >= 128) break;
+        uint8_t nxt = g_trie_next[cur][c];
+        if (nxt == 0) break;
+        cur = nxt;
+        if (g_trie_rule[cur] != RULE_NONE) {
+            matched = (secret_rule_t)g_trie_rule[cur];
+        }
+    }
+    return matched;
+}
+
+// Shannon entropy calculation over [p, p + len)
 static double calculate_entropy(const char *str, size_t len) {
     if (!str || len == 0) return 0.0;
     size_t counts[256] = {0};
@@ -113,7 +154,7 @@ static double calculate_entropy(const char *str, size_t len) {
 
     double entropy = 0.0;
     double dlen = (double)len;
-    const double ln2 = 0.693147180559945309417; // ln(2)
+    const double ln2 = 0.693147180559945309417;
 
     for (int i = 0; i < 256; i++) {
         if (counts[i] > 0) {
@@ -124,36 +165,90 @@ static double calculate_entropy(const char *str, size_t len) {
     return entropy;
 }
 
+// Exact O(L) sliding-window maximum Shannon entropy using incremental histogram
+static double max_sliding_entropy(const char *str, size_t len, size_t win_size) {
+    if (!str || len == 0 || win_size == 0) return 0.0;
+    if (win_size > len) win_size = len;
+    if (win_size > SLIDE_WIN_MAX) return calculate_entropy(str, len);
+
+    size_t counts[256] = {0};
+    const unsigned char *u = (const unsigned char*)str;
+    for (size_t i = 0; i < win_size; i++) {
+        counts[u[i]]++;
+    }
+
+    double sum_klogk = 0.0;
+    for (int i = 0; i < 256; i++) {
+        if (counts[i] > 0) {
+            sum_klogk += g_klog2k[counts[i]];
+        }
+    }
+
+    const double log2_w = g_klog2k[win_size] / (double)win_size;
+    const double inv_w = 1.0 / (double)win_size;
+    double max_ent = log2_w - sum_klogk * inv_w;
+    if (max_ent < 0.0) max_ent = 0.0;
+
+    for (size_t pos = 1; pos + win_size <= len; pos++) {
+        unsigned char out_c = u[pos - 1];
+        unsigned char in_c = u[pos + win_size - 1];
+        if (out_c != in_c) {
+            size_t c_out = counts[out_c];
+            sum_klogk -= (g_klog2k[c_out] - g_klog2k[c_out - 1]);
+            counts[out_c] = c_out - 1;
+
+            size_t c_in = counts[in_c];
+            sum_klogk += (g_klog2k[c_in + 1] - g_klog2k[c_in]);
+            counts[in_c] = c_in + 1;
+
+            double ent = log2_w - sum_klogk * inv_w;
+            if (ent > max_ent) max_ent = ent;
+        }
+    }
+
+    return max_ent;
+}
+
 // Lookback in preceding text (up to 48 chars) for secret-associated keywords
 static bool has_preceding_secret_keyword(const char *text, const char *match_start) {
     if (match_start <= text) return false;
     const char *limit = (match_start - text > 48) ? match_start - 48 : text;
 
-    static const char *keywords[] = {
-        "secret", "key", "token", "password", "passwd", "auth",
-        "bearer", "credential", "private", "access_key", "api", "apikey"
+    typedef struct {
+        const char *kw;
+        size_t len;
+    } kw_entry_t;
+
+    static const kw_entry_t keywords[] = {
+        {"secret", 6}, {"key", 3}, {"token", 5}, {"password", 8},
+        {"passwd", 6}, {"auth", 4}, {"bearer", 6}, {"credential", 10},
+        {"private", 7}, {"access_key", 10}, {"api", 3}, {"apikey", 6}
     };
     const size_t kw_count = sizeof(keywords) / sizeof(keywords[0]);
 
     for (const char *p = limit; p < match_start; p++) {
+        char first = *p;
+        if (first >= 'A' && first <= 'Z') first += ('a' - 'A');
+        size_t rem = (size_t)(match_start - p);
+
         for (size_t k = 0; k < kw_count; k++) {
-            size_t kw_len = strlen(keywords[k]);
-            if ((size_t)(match_start - p) >= kw_len) {
-                bool match = true;
-                for (size_t i = 0; i < kw_len; i++) {
-                    char c = p[i];
-                    if (c >= 'A' && c <= 'Z') c += ('a' - 'A'); // lowercase
-                    if (c != keywords[k][i]) {
-                        match = false;
-                        break;
-                    }
+            size_t kw_len = keywords[k].len;
+            if (rem < kw_len || first != keywords[k].kw[0]) continue;
+
+            bool match = true;
+            for (size_t i = 1; i < kw_len; i++) {
+                char c = p[i];
+                if (c >= 'A' && c <= 'Z') c += ('a' - 'A');
+                if (c != keywords[k].kw[i]) {
+                    match = false;
+                    break;
                 }
-                if (match) {
-                    bool left_boundary = (p == text || !is_alphanumeric(*(p - 1)));
-                    bool right_boundary = (!is_alphanumeric(p[kw_len]));
-                    if (left_boundary && right_boundary) {
-                        return true;
-                    }
+            }
+            if (match) {
+                bool left_boundary = (p == text || !is_alphanumeric(*(p - 1)));
+                bool right_boundary = (!is_alphanumeric(p[kw_len]));
+                if (left_boundary && right_boundary) {
+                    return true;
                 }
             }
         }
@@ -370,12 +465,14 @@ static bool match_private_key(const char *p, size_t remaining, size_t *out_len, 
 
 EMSCRIPTEN_KEEPALIVE
 char* scan_secrets(char *text) {
-    ByteBuffer out;
-    buf_init(&out, 512);
+    scanner_init_tables();
+
+    strbuf_t out;
+    if (!strbuf_init(&out, 512)) return NULL;
 
     if (!text || *text == '\0') {
-        buf_append_str(&out, "[CLEAN] Zero-Trust Scanner: Empty input. 0 vulnerabilities detected.\n");
-        return buf_detach(&out);
+        strbuf_append_cstr(&out, "[CLEAN] Zero-Trust Scanner: Empty input. 0 vulnerabilities detected.\n");
+        return strbuf_detach(&out);
     }
 
     size_t text_len = strlen(text);
@@ -386,8 +483,11 @@ char* scan_secrets(char *text) {
     size_t col_num = 1;
     size_t vuln_count = 0;
 
-    ByteBuffer findings;
-    buf_init(&findings, 512);
+    strbuf_t findings;
+    if (!strbuf_init(&findings, 512)) {
+        strbuf_free(&out);
+        return NULL;
+    }
 
     while (p < text_end) {
         char c = *p;
@@ -410,43 +510,69 @@ char* scan_secrets(char *text) {
         // Ensure boundary preceding token
         bool left_boundary = (p == text || is_token_delimiter(*(p - 1)));
 
-        // 1. Sliding window check: Known secret prefixes
+        // 1. Trie-dispatched prefix check
         if (left_boundary) {
-            if (match_aws_key(p, remaining, &match_len, &rule_type)) {
-                severity = "CRITICAL";
-                action_desc = "Revoke AWS IAM access key immediately via AWS Console / IAM.";
-                match_entropy = calculate_entropy(p, match_len);
-                found = true;
-            } else if (match_stripe_key(p, remaining, &match_len, &rule_type)) {
-                severity = (strstr(rule_type, "Live") != NULL) ? "CRITICAL" : "MEDIUM";
-                action_desc = "Rotate Stripe secret key in Stripe Dashboard API settings.";
-                match_entropy = calculate_entropy(p, match_len);
-                found = true;
-            } else if (match_github_token(p, remaining, &match_len, &rule_type)) {
-                severity = "CRITICAL";
-                action_desc = "Revoke GitHub access token immediately in developer settings.";
-                match_entropy = calculate_entropy(p, match_len);
-                found = true;
-            } else if (match_gitlab_token(p, remaining, &match_len, &rule_type)) {
-                severity = "CRITICAL";
-                action_desc = "Revoke GitLab personal access token immediately.";
-                match_entropy = calculate_entropy(p, match_len);
-                found = true;
-            } else if (match_slack_token(p, remaining, &match_len, &rule_type)) {
-                severity = "HIGH";
-                action_desc = "Revoke Slack token in Slack API app settings.";
-                match_entropy = calculate_entropy(p, match_len);
-                found = true;
-            } else if (match_google_key(p, remaining, &match_len, &rule_type)) {
-                severity = "HIGH";
-                action_desc = "Restrict or revoke Google Cloud API key in GCP Console.";
-                match_entropy = calculate_entropy(p, match_len);
-                found = true;
-            } else if (match_private_key(p, remaining, &match_len, &rule_type)) {
-                severity = "CRITICAL";
-                action_desc = "Private key exposed. Regenerate keypair and replace certificate.";
-                match_entropy = calculate_entropy(p, match_len);
-                found = true;
+            secret_rule_t rule = trie_match_prefix(p, remaining);
+            switch (rule) {
+                case RULE_AWS:
+                    if (match_aws_key(p, remaining, &match_len, &rule_type)) {
+                        severity = "CRITICAL";
+                        action_desc = "Revoke AWS IAM access key immediately via AWS Console / IAM.";
+                        match_entropy = calculate_entropy(p, match_len);
+                        found = true;
+                    }
+                    break;
+                case RULE_STRIPE:
+                    if (match_stripe_key(p, remaining, &match_len, &rule_type)) {
+                        severity = (strstr(rule_type, "Live") != NULL) ? "CRITICAL" : "MEDIUM";
+                        action_desc = "Rotate Stripe secret key in Stripe Dashboard API settings.";
+                        match_entropy = calculate_entropy(p, match_len);
+                        found = true;
+                    }
+                    break;
+                case RULE_GITHUB:
+                    if (match_github_token(p, remaining, &match_len, &rule_type)) {
+                        severity = "CRITICAL";
+                        action_desc = "Revoke GitHub access token immediately in developer settings.";
+                        match_entropy = calculate_entropy(p, match_len);
+                        found = true;
+                    }
+                    break;
+                case RULE_GITLAB:
+                    if (match_gitlab_token(p, remaining, &match_len, &rule_type)) {
+                        severity = "CRITICAL";
+                        action_desc = "Revoke GitLab personal access token immediately.";
+                        match_entropy = calculate_entropy(p, match_len);
+                        found = true;
+                    }
+                    break;
+                case RULE_SLACK:
+                    if (match_slack_token(p, remaining, &match_len, &rule_type)) {
+                        severity = "HIGH";
+                        action_desc = "Revoke Slack token in Slack API app settings.";
+                        match_entropy = calculate_entropy(p, match_len);
+                        found = true;
+                    }
+                    break;
+                case RULE_GOOGLE:
+                    if (match_google_key(p, remaining, &match_len, &rule_type)) {
+                        severity = "HIGH";
+                        action_desc = "Restrict or revoke Google Cloud API key in GCP Console.";
+                        match_entropy = calculate_entropy(p, match_len);
+                        found = true;
+                    }
+                    break;
+                case RULE_PRIVKEY:
+                    if (match_private_key(p, remaining, &match_len, &rule_type)) {
+                        severity = "CRITICAL";
+                        action_desc = "Private key exposed. Regenerate keypair and replace certificate.";
+                        match_entropy = calculate_entropy(p, match_len);
+                        found = true;
+                    }
+                    break;
+                case RULE_NONE:
+                default:
+                    break;
             }
         }
 
@@ -462,7 +588,6 @@ char* scan_secrets(char *text) {
             size_t token_len = (size_t)(token_cur - token_start);
 
             if (token_len >= 16 && token_len <= 128) {
-                // Check if preceded by a sensitive assignment/keyword
                 bool has_keyword = has_preceding_secret_keyword(text, token_start);
 
                 int upper = 0, lower = 0, digits = 0, special = 0;
@@ -472,16 +597,8 @@ char* scan_secrets(char *text) {
                 bool not_repetitive = !is_sequential_or_repetitive(token_start, token_len);
 
                 if (not_repetitive) {
-                    // Check sub-window entropy (width 32) or full token entropy
-                    size_t win_size = (token_len < 32) ? token_len : 32;
-                    double max_win_entropy = 0.0;
-
-                    for (size_t offset = 0; offset + win_size <= token_len; offset += 4) {
-                        double win_ent = calculate_entropy(token_start + offset, win_size);
-                        if (win_ent > max_win_entropy) {
-                            max_win_entropy = win_ent;
-                        }
-                    }
+                    size_t win_size = (token_len < SLIDE_WIN_MAX) ? token_len : SLIDE_WIN_MAX;
+                    double max_win_entropy = max_sliding_entropy(token_start, token_len, win_size);
 
                     // Pure hex token check (e.g., MD5 / SHA256 / API token)
                     bool is_hex = (upper + lower + digits == (int)token_len) && (special == 0);
@@ -511,7 +628,6 @@ char* scan_secrets(char *text) {
                             found = true;
                         }
                     } else {
-                        // High entropy without explicit keyword: require high randomness & mixed classes
                         if (token_len >= 24 && classes_present >= 3 && max_win_entropy >= 4.2) {
                             match_len = token_len;
                             rule_type = "Generic High-Entropy Secret (High Randomness)";
@@ -556,9 +672,8 @@ char* scan_secrets(char *text) {
                 action_desc
             );
 
-            buf_append_str(&findings, entry);
+            strbuf_append_cstr(&findings, entry);
 
-            // Advance pointer past matched secret
             p += match_len;
             col_num += match_len;
             continue;
@@ -575,8 +690,8 @@ char* scan_secrets(char *text) {
             "================================================================================\n",
             (unsigned long)vuln_count
         );
-        buf_append_str(&out, header);
-        buf_append_bytes(&out, findings.data, findings.size);
+        strbuf_append_cstr(&out, header);
+        strbuf_append(&out, findings.data, findings.len);
 
         char footer[128];
         snprintf(footer, sizeof(footer),
@@ -584,14 +699,14 @@ char* scan_secrets(char *text) {
             "Summary: %lu security vulnerability(ies) identified in text.\n",
             (unsigned long)vuln_count
         );
-        buf_append_str(&out, footer);
+        strbuf_append_cstr(&out, footer);
     } else {
-        buf_append_str(&out,
+        strbuf_append_cstr(&out,
             "[CLEAN] Zero-Trust Scanner: 0 vulnerabilities detected.\n"
             "No known secret prefixes or high-entropy tokens found.\n"
         );
     }
 
-    if (findings.data) free(findings.data);
-    return buf_detach(&out);
+    strbuf_free(&findings);
+    return strbuf_detach(&out);
 }

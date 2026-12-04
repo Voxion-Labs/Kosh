@@ -73,6 +73,17 @@ int main(void) {
     assert(strstr(res8, "<h1>Hello</h1>") == NULL);
     free(res8);
 
+    // Test 9: BMH boundary cases (exact match, suffix mismatch, longer keyword)
+    char input9[] = "abracadabra\naaaabaaaab\nx\n";
+    char *res9 = filter_logs(input9, "cadab");
+    assert(res9 != NULL);
+    assert(strcmp(res9, "abracadabra\n") == 0);
+    free(res9);
+
+    char *res10 = filter_logs("short\n", "much_longer_keyword");
+    assert(res10 != NULL && strlen(res10) == 0);
+    free(res10);
+
     printf("All test_filter checks passed successfully!\n");
     return 0;
 }

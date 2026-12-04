@@ -1,7 +1,9 @@
 <p align="center">
-  <img src="demo/logo.png" alt="Kosh Logo" width="130" />
+  <a href="https://voxion-kosh.onrender.com/">
+    <img src="demo/logo.png" alt="Kosh Logo" width="130" />
+  </a>
 </p>
-<h1 align="center"><a href="https://kosh.onrender.com">Kosh</a></h1>
+<h1 align="center"><a href="https://voxion-kosh.onrender.com/">Kosh</a></h1>
 <p align="center">
   A high-performance C-dominant security analysis, data crunching, and WebAssembly execution workstation operating directly in the browser and as a toggleable Manifest V3 overlay extension.
 </p>
@@ -168,7 +170,7 @@ To keep this document focused on system architecture and capabilities, detailed 
 
 ## Deployment & Build
 
-Kosh is live at [**kosh.onrender.com**](https://kosh.onrender.com). It runs as a stateless Docker container defined in [`Dockerfile`](Dockerfile) and orchestrated via [`render.yaml`](render.yaml).
+Kosh is live at [**voxion-kosh.onrender.com**](https://voxion-kosh.onrender.com/). It runs as a stateless Docker container defined in [`Dockerfile`](Dockerfile) and orchestrated via [`render.yaml`](render.yaml).
 
 ### Build Directives
 

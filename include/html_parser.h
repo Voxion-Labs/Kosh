@@ -49,4 +49,14 @@ char* extract_page_data(char *raw_html, char *target_tag);
 EMSCRIPTEN_KEEPALIVE
 char* extract_tables_csv(char *raw_html);
 
+/**
+ * @brief Parses RFC 4180 CSV text using a deterministic finite-state machine
+ *        and formats it into a column-aligned ASCII terminal table.
+ *
+ * @param csv_text Null-terminated RFC 4180 CSV string.
+ * @return Newly allocated null-terminated aligned table (caller frees via free()).
+ */
+EMSCRIPTEN_KEEPALIVE
+char* format_csv_table(const char *csv_text);
+
 #endif // HTML_PARSER_H

@@ -63,6 +63,20 @@ int main(void) {
     assert(strlen(empty) == 0);
     free(empty);
 
+    // Test 6: RFC 4180 CSV FSM and aligned ASCII table formatter
+    const char *raw_csv = "id,name,role\r\n1,\"Jena, Rudra\",\"Lead \"\"Sys\"\"\"\r\n2,Alice,Sec\n";
+    char *ascii_tbl = format_csv_table(raw_csv);
+    assert(ascii_tbl != NULL);
+    assert(strstr(ascii_tbl, "id  | name        | role") != NULL);
+    assert(strstr(ascii_tbl, "----+-------------+-----------") != NULL);
+    assert(strstr(ascii_tbl, "1   | Jena, Rudra | Lead \"Sys\"") != NULL);
+    assert(strstr(ascii_tbl, "2   | Alice       | Sec") != NULL);
+    free(ascii_tbl);
+
+    char *empty_tbl = format_csv_table("");
+    assert(empty_tbl != NULL && strlen(empty_tbl) == 0);
+    free(empty_tbl);
+
     printf("All test_html_parser checks passed successfully!\n");
     return 0;
 }

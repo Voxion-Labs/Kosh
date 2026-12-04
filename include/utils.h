@@ -29,6 +29,133 @@
 #endif
 
 /**
+ * @brief Dynamic amortized 2x growable byte buffer.
+ */
+typedef struct {
+    char *data;
+    size_t len;
+    size_t cap;
+    bool oom;
+} strbuf_t;
+
+/**
+ * @brief Zero-copy immutable string slice.
+ */
+typedef struct {
+    const char *ptr;
+    size_t len;
+} strview_t;
+
+/**
+ * @brief Initializes a dynamic string buffer with an initial heap capacity.
+ *
+ * @param sb          Buffer struct to initialize.
+ * @param initial_cap Minimum initial capacity in bytes (clamped to >= 64).
+ * @return true on allocation success, false on OOM.
+ */
+bool strbuf_init(strbuf_t *sb, size_t initial_cap);
+
+/**
+ * @brief Ensures capacity for at least `extra` more bytes plus null terminator.
+ *
+ * @param sb    Target buffer.
+ * @param extra Additional payload bytes required.
+ * @return true if sufficient capacity is available, false on overflow/OOM.
+ */
+bool strbuf_ensure(strbuf_t *sb, size_t extra);
+
+/**
+ * @brief Appends `len` raw bytes to the buffer, maintaining null termination.
+ *
+ * @param sb  Target buffer.
+ * @param src Source byte pointer.
+ * @param len Number of bytes to append.
+ * @return true on success, false on OOM.
+ */
+bool strbuf_append(strbuf_t *sb, const char *src, size_t len);
+
+/**
+ * @brief Appends a null-terminated C string to the buffer.
+ *
+ * @param sb  Target buffer.
+ * @param str Null-terminated source string.
+ * @return true on success, false on OOM.
+ */
+bool strbuf_append_cstr(strbuf_t *sb, const char *str);
+
+/**
+ * @brief Appends a single character to the buffer.
+ *
+ * @param sb Target buffer.
+ * @param c  Character byte to append.
+ * @return true on success, false on OOM.
+ */
+bool strbuf_append_char(strbuf_t *sb, char c);
+
+/**
+ * @brief Appends a repeated character `count` times.
+ *
+ * @param sb    Target buffer.
+ * @param c     Character to repeat.
+ * @param count Repetition count.
+ * @return true on success, false on OOM.
+ */
+bool strbuf_append_repeat(strbuf_t *sb, char c, size_t count);
+
+/**
+ * @brief Shrinks the buffer to exact length, transfers ownership, and resets `sb`.
+ *
+ * @param sb Source buffer.
+ * @return Heap-allocated null-terminated string (caller frees via free()), or NULL on OOM.
+ */
+char* strbuf_detach(strbuf_t *sb);
+
+/**
+ * @brief Releases internal buffer storage and resets `sb`.
+ *
+ * @param sb Target buffer.
+ */
+void strbuf_free(strbuf_t *sb);
+
+/**
+ * @brief Creates a zero-copy string slice from a null-terminated C string.
+ */
+strview_t sv_from_cstr(const char *s);
+
+/**
+ * @brief Creates a zero-copy string slice from pointer and length.
+ */
+strview_t sv_from_parts(const char *ptr, size_t len);
+
+/**
+ * @brief Returns a view with leading and trailing ASCII whitespace trimmed.
+ */
+strview_t sv_trim(strview_t sv);
+
+/**
+ * @brief Case-insensitive ASCII equality check against a null-terminated C string.
+ */
+bool sv_eq_ci(strview_t a, const char *b);
+
+/**
+ * @brief Splits the next token from `src` on delimiter `delim` in O(token_len).
+ *
+ * @param src   In/out remaining slice.
+ * @param delim Single delimiter byte.
+ * @param out   Receives the extracted slice before `delim`.
+ * @return true if a slice was produced, false if `src` was empty.
+ */
+bool sv_split_next(strview_t *src, char delim, strview_t *out);
+
+/**
+ * @brief Securely zeroes memory using volatile access so optimizers cannot elide it.
+ *
+ * @param ptr Target memory address.
+ * @param len Number of bytes to wipe.
+ */
+void secure_zero(void *ptr, size_t len);
+
+/**
  * @brief Trims leading and trailing ASCII whitespace in-place.
  *
  * @param str Mutable null-terminated string buffer.

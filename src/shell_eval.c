@@ -17,6 +17,7 @@
 #include "crypto.h"
 #include "filter.h"
 #include "html_parser.h"
+#include "ingest.h"
 #include "scanner.h"
 #include "stream.h"
 #include "utils.h"
@@ -181,6 +182,7 @@ static char* build_help_text(void) {
         "  hash [text]       - FIPS 180-4 SHA-256 hex digest (supports pipe stdin)\n"
         "  check [json]      - Single-pass AST-free JSON syntax validator\n"
         "  table             - Format CSV stdin as aligned ASCII terminal table\n"
+        "  ingest [fmt]      - Normalize CSV/JSONL/Nginx/HAR stdin to SQLite DDL/DML\n"
         "  magic | hexdump | strings | entropy-map - Binary X-Ray inspection\n"
         "  wipe | zeroize    - Scrub stream state & transient scratch buffers\n"
         "  ps | info | ping | echo [text]\n"
@@ -229,6 +231,7 @@ static char* eval_stage(const pipe_stage_t *st, const char *input) {
     }
     if (strcmp(cmd, "wipe") == 0 || strcmp(cmd, "zeroize") == 0) {
         stream_reset();
+        ingest_reset(NULL, NULL);
         return dup_cstr("[WIPED] Forensic zeroize complete: WASM stream state and scratch buffers zeroed.\n");
     }
     if (strcmp(cmd, "extract") == 0) {
@@ -332,6 +335,13 @@ static char* eval_stage(const pipe_stage_t *st, const char *input) {
     if (strcmp(cmd, "table") == 0) {
         const char *target = (arg[0] != '\0') ? arg : in;
         return format_csv_table(target);
+    }
+    if (strcmp(cmd, "ingest") == 0 || strcmp(cmd, "stream-sql") == 0) {
+        if (in[0] == '\0') {
+            return dup_cstr("Usage: <data> | ingest [auto|csv|jsonl|nginx|har] (or stream-sql file picker in UI)\n");
+        }
+        ingest_reset("ingest_table", arg[0] ? arg : "auto");
+        return ingest_chunk(in, strlen(in), true);
     }
     if (strcmp(cmd, "magic") == 0 || strcmp(cmd, "hexdump") == 0 ||
         strcmp(cmd, "strings") == 0 || strcmp(cmd, "entropy-map") == 0 ||

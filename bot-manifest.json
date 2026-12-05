@@ -14,10 +14,10 @@
     ]
   },
   "ledger": {
-    "last_commit_sha": "0e6004a406e16874eb3ff15317fda3e112a4a263",
-    "last_commit_message": "feat(ingest): add bounded-RAM Stream-to-SQLite normalizer (CSV, JSONL, Nginx, HAR)",
+    "last_commit_sha": "d89e59ce6999a03ec8ecc452f34c27d339ad9144",
+    "last_commit_message": "test(c): add unit tests for Binary X-Ray and Stream-to-SQLite engines",
     "last_commit_author": "R-Jena",
-    "last_updated_utc": "2026-12-05T16:20:32Z",
+    "last_updated_utc": "2026-12-05T16:22:59Z",
     "build_status": "verified",
     "system_architecture": {
       "core_engine": "C11 (WebAssembly)",

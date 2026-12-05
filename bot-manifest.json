@@ -14,10 +14,10 @@
     ]
   },
   "ledger": {
-    "last_commit_sha": "18ecb8ae7bda6d455bee804ce75e15ce66e85baa",
-    "last_commit_message": "feat(xray): add pure C11 Binary X-Ray engine (magic, hexdump, strings FSM, entropy map)",
+    "last_commit_sha": "0e6004a406e16874eb3ff15317fda3e112a4a263",
+    "last_commit_message": "feat(ingest): add bounded-RAM Stream-to-SQLite normalizer (CSV, JSONL, Nginx, HAR)",
     "last_commit_author": "R-Jena",
-    "last_updated_utc": "2026-12-04T06:58:31Z",
+    "last_updated_utc": "2026-12-05T16:20:32Z",
     "build_status": "verified",
     "system_architecture": {
       "core_engine": "C11 (WebAssembly)",

@@ -1,28 +1,37 @@
-# Official Golang Alpine base image
-FROM golang:alpine
+# Stage 1: Compile C11 modules to WebAssembly via Emscripten
+FROM emscripten/emsdk:latest AS wasm-builder
 
-# Set working directory inside container
-WORKDIR /app
+WORKDIR /build
 
-# Install CA certificates for outbound HTTPS proxy requests and curl
-RUN apk --no-cache add ca-certificates curl
+COPY Makefile ./
+COPY include ./include
+COPY src ./src
 
-# Copy Go module definition
-COPY go.mod ./
+RUN make build-wasm
 
-# Copy Go server source code, build engine, and templates
-COPY main.go build.go ./
+# Stage 2: Build templates, minified assets, and static Go server binary
+FROM golang:alpine AS go-builder
+
+WORKDIR /build
+
+COPY go.mod main.go build.go ./
 COPY templates ./templates
 COPY public ./public
+COPY --from=wasm-builder /build/public/kosh.js /build/public/kosh.wasm ./public/
 
-# Compile Go templates to generate fresh frontend assets and ensure SQLite WASM drop-in
 RUN go run build.go
-
-# Build the Go web server binary as a standalone executable
 RUN CGO_ENABLED=0 go build -ldflags="-s -w" -o server main.go
 
-# Expose port 8080
+# Stage 3: Minimal runtime image
+FROM alpine:latest
+
+WORKDIR /app
+
+RUN apk --no-cache add ca-certificates curl
+
+COPY --from=go-builder /build/server ./server
+COPY --from=go-builder /build/public ./public
+
 EXPOSE 8080
 
-# Run the Go web server (serves public/ directory relative to /app)
 CMD ["./server"]

@@ -5,5 +5,9 @@ obj/
 kosh
 kosh.log
 tests/
-include/
-src/
+public/index.html
+public/app.js
+public/kosh.js
+public/kosh.wasm
+content.js
+background.js

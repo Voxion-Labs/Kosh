@@ -4,8 +4,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{.Title}}</title>
     <link rel="icon" type="image/png" href="logo.png">
-    <!-- HTMX via CDN -->
-    <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+    <!-- Local /ping poll (zero-CDN) -->
+    <script>
+    const koshPing = () => fetch('/ping').then(r => r.text()).then(t => {
+        const el = document.getElementById('ping-target');
+        if (el) el.textContent = t;
+    }).catch(() => {});
+    document.addEventListener('DOMContentLoaded', () => { koshPing(); setInterval(koshPing, 30000); });
+    </script>
     <style>
 {{template "styles" .}}
     </style>

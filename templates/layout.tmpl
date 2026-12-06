@@ -6,12 +6,8 @@
     <header>
         <div class="brand">KOSH <span>v{{.Version}}</span></div>
 
-        <!-- HTMX Polling Status Indicator: pings /ping on load and every 30s -->
-        <div class="status-badge"
-             hx-get="/ping"
-             hx-trigger="load, every 30s"
-             hx-target="#ping-target"
-             hx-swap="innerHTML">
+        <!-- Local /ping Polling Status Indicator: pings /ping on load and every 30s -->
+        <div class="status-badge">
             <span class="status-dot"></span>
             <span class="status-label">status:</span>
             <span id="ping-target">connecting...</span>

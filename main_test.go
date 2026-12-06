@@ -1,6 +1,7 @@
 package main
 
 import (
+	"compress/gzip"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -90,5 +91,59 @@ func TestProxyOptionsCORS(t *testing.T) {
 
 	if origin := resp.Header.Get("Access-Control-Allow-Origin"); origin != "*" {
 		t.Errorf("expected Access-Control-Allow-Origin '*', got '%s'", origin)
+	}
+}
+
+func TestGzipMiddleware(t *testing.T) {
+	handler := buildHandler()
+
+	// 1. With Accept-Encoding: gzip on /ping
+	req := httptest.NewRequest(http.MethodGet, "/ping", nil)
+	req.Header.Set("Accept-Encoding", "gzip, deflate")
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+	resp := w.Result()
+	if resp.Header.Get("Content-Encoding") != "gzip" {
+		t.Fatalf("expected Content-Encoding gzip, got '%s'", resp.Header.Get("Content-Encoding"))
+	}
+	gr, err := gzip.NewReader(resp.Body)
+	if err != nil {
+		t.Fatalf("failed to open gzip reader: %v", err)
+	}
+	defer gr.Close()
+	decoded, err := io.ReadAll(gr)
+	if err != nil {
+		t.Fatalf("failed to read gzip body: %v", err)
+	}
+	if string(decoded) != "pong" {
+		t.Fatalf("expected decoded 'pong', got '%s'", string(decoded))
+	}
+
+	// 2. Without Accept-Encoding: gzip
+	reqPlain := httptest.NewRequest(http.MethodGet, "/ping", nil)
+	wPlain := httptest.NewRecorder()
+	handler.ServeHTTP(wPlain, reqPlain)
+	respPlain := wPlain.Result()
+	if enc := respPlain.Header.Get("Content-Encoding"); enc != "" {
+		t.Fatalf("expected empty Content-Encoding, got '%s'", enc)
+	}
+	plainBody, _ := io.ReadAll(respPlain.Body)
+	if string(plainBody) != "pong" {
+		t.Fatalf("expected plain 'pong', got '%s'", string(plainBody))
+	}
+
+	// 3. Static .wasm asset should advertise application/wasm and compress under gzip
+	reqWasm := httptest.NewRequest(http.MethodGet, "/sqlite3.wasm", nil)
+	reqWasm.Header.Set("Accept-Encoding", "gzip")
+	wWasm := httptest.NewRecorder()
+	handler.ServeHTTP(wWasm, reqWasm)
+	respWasm := wWasm.Result()
+	if respWasm.StatusCode == http.StatusOK {
+		if ct := respWasm.Header.Get("Content-Type"); !strings.Contains(ct, "application/wasm") {
+			t.Errorf("expected application/wasm Content-Type, got '%s'", ct)
+		}
+		if respWasm.Header.Get("Content-Encoding") != "gzip" {
+			t.Errorf("expected Content-Encoding gzip for .wasm, got '%s'", respWasm.Header.Get("Content-Encoding"))
+		}
 	}
 }

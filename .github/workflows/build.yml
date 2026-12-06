@@ -12,9 +12,26 @@ jobs:
 
     steps:
     - uses: actions/checkout@v4
-    
-    - name: Compile project
+
+    - name: Compile C project
       run: make
 
-    - name: Run tests
+    - name: Run C unit tests
       run: make test
+
+    - name: Setup Emscripten
+      uses: mymindstorm/setup-emsdk@v14
+
+    - name: Compile WebAssembly
+      run: make build-wasm
+
+    - name: Setup Go
+      uses: actions/setup-go@v5
+      with:
+        go-version: '1.22'
+
+    - name: Run Go tests
+      run: go test -v ./...
+
+    - name: Build Go templates and assets
+      run: go run build.go

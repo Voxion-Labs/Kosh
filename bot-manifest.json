@@ -14,10 +14,10 @@
     ]
   },
   "ledger": {
-    "last_commit_sha": "f956de0990446245647232692eb23757236c8ba1",
-    "last_commit_message": "feat(server,build): replace HTMX CDN with local ping poll, add pure-Go minifiers, WASM MIME, and gzip middleware",
+    "last_commit_sha": "8a108e383ce8cdd0cb95742cd8b2ee66266672ec",
+    "last_commit_message": "build(docker): switch Dockerfile to multi-stage Emscripten WASM + Go + Alpine build",
     "last_commit_author": "R-Jena",
-    "last_updated_utc": "2026-12-06T06:51:48Z",
+    "last_updated_utc": "2026-12-06T06:55:35Z",
     "build_status": "verified",
     "system_architecture": {
       "core_engine": "C11 (WebAssembly)",

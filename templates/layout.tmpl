@@ -2,14 +2,43 @@
 <html lang="en">
 {{template "head" .}}
 <body>
+    <!-- Pure Inline-SVG Dark Contour Topography -->
+    <svg class="topo-bg" aria-hidden="true" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+        <g fill="none" stroke="#1b1b21" stroke-width="1">
+            <path d="M-80 180 C 120 90, 290 220, 480 150 S 810 40, 1020 130 S 1320 210, 1520 110"/>
+            <path d="M-80 235 C 140 140, 310 265, 500 195 S 830 85, 1040 175 S 1340 250, 1520 155"/>
+            <path d="M-80 295 C 165 195, 330 315, 525 245 S 850 135, 1065 225 S 1360 295, 1520 205"/>
+            <path d="M-80 360 C 190 255, 355 370, 550 300 S 870 190, 1090 280 S 1375 345, 1520 260"/>
+            <path d="M-80 430 C 210 325, 380 435, 575 360 S 895 250, 1115 340 S 1390 400, 1520 320"/>
+            <path d="M-80 510 C 220 405, 410 515, 600 435 S 920 325, 1140 410 S 1405 465, 1520 390"/>
+            <path d="M-80 595 C 235 490, 435 595, 625 515 S 945 410, 1165 490 S 1420 540, 1520 470"/>
+            <path d="M-80 685 C 250 580, 460 680, 650 600 S 970 500, 1190 575 S 1435 620, 1520 555"/>
+            <path d="M-80 780 C 265 675, 485 770, 675 690 S 995 595, 1215 665 S 1450 705, 1520 645"/>
+            <path d="M180 460 C 230 370, 390 360, 460 440 C 520 510, 450 620, 340 625 C 230 630, 130 550, 180 460 Z" stroke="#1f1f26"/>
+            <path d="M225 468 C 260 405, 370 398, 420 452 C 465 500, 415 580, 338 583 C 262 586, 190 530, 225 468 Z" stroke="#23232b"/>
+            <path d="M980 210 C 1050 130, 1210 135, 1280 220 C 1345 298, 1275 415, 1150 420 C 1025 425, 915 290, 980 210 Z" stroke="#1f1f26"/>
+            <path d="M1030 222 C 1080 165, 1190 170, 1238 228 C 1282 282, 1235 362, 1150 366 C 1065 370, 982 278, 1030 222 Z" stroke="#23232b"/>
+        </g>
+        <g stroke="#24242c" stroke-width="1">
+            <line x1="336" y1="488" x2="348" y2="488"/>
+            <line x1="342" y1="482" x2="342" y2="494"/>
+            <line x1="1144" y1="268" x2="1156" y2="268"/>
+            <line x1="1150" y1="262" x2="1150" y2="274"/>
+        </g>
+    </svg>
+    <div class="topo-vignette" aria-hidden="true"></div>
 
     <header>
-        <div class="brand">KOSH <span>v{{.Version}}</span></div>
+        <div class="brand-group">
+            <span class="brand-mark">K</span>
+            <div class="brand">KOSH<span>v{{.Version}}</span></div>
+            <span class="brand-pill">C11 &bull; WASM</span>
+        </div>
 
         <!-- Local /ping Polling Status Indicator: pings /ping on load and every 30s -->
         <div class="status-badge">
             <span class="status-dot"></span>
-            <span class="status-label">status:</span>
+            <span class="status-label">status</span>
             <span id="ping-target">connecting...</span>
         </div>
     </header>
@@ -22,8 +51,8 @@
                     <div class="window-dot dot-yellow"></div>
                     <div class="window-dot dot-green"></div>
                 </div>
-                <span>session: interactive (WASM/Go)</span>
-                <span>tty0</span>
+                <span class="terminal-title">session: interactive (C11 / WASM)</span>
+                <span class="terminal-tty">tty0</span>
             </div>
             <div id="terminal-window">
                 <div id="terminal-body">
@@ -38,8 +67,8 @@
     </main>
 
     <footer>
-        <span>WASM Core: Ready</span>
-        <span>distraction-free &bull; ultra-lightweight</span>
+        <span>WASM Engine: C11 Core</span>
+        <span>Zero-CDN &bull; Local Execution</span>
         <span>Port :{{.Port}}</span>
     </footer>
 

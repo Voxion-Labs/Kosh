@@ -44,6 +44,39 @@
     </header>
 
     <main>
+        <!-- Live Telemetry HUD Strip -->
+        <section class="telemetry-hud" id="telemetry-hud" aria-label="WASM Telemetry HUD">
+            <div class="hud-cell hud-chunks">
+                <div class="hud-label-row">
+                    <span class="hud-label">Stream Chunks</span>
+                    <span class="hud-value hud-mono" id="hud-chunks-val">0 / 0</span>
+                </div>
+                <div class="hud-ticks" id="hud-chunk-ticks" aria-hidden="true">
+                    <span class="hud-tick"></span><span class="hud-tick"></span><span class="hud-tick"></span><span class="hud-tick"></span>
+                    <span class="hud-tick"></span><span class="hud-tick"></span><span class="hud-tick"></span><span class="hud-tick"></span>
+                    <span class="hud-tick"></span><span class="hud-tick"></span><span class="hud-tick"></span><span class="hud-tick"></span>
+                    <span class="hud-tick"></span><span class="hud-tick"></span><span class="hud-tick"></span><span class="hud-tick"></span>
+                </div>
+            </div>
+            <div class="hud-cell hud-heap">
+                <div class="hud-label-row">
+                    <span class="hud-label">WASM Slice Heap (&le; 5MB)</span>
+                    <span class="hud-value hud-mono" id="hud-heap-val">0.00 / 5.00 MB</span>
+                </div>
+                <div class="hud-gauge-track">
+                    <div class="hud-gauge-fill" id="hud-heap-bar" style="width:0%"></div>
+                </div>
+            </div>
+            <div class="hud-cell hud-metric">
+                <span class="hud-label">Throughput</span>
+                <span class="hud-value hud-mono hud-accent-orange" id="hud-throughput-val">0.00 MB/s</span>
+            </div>
+            <div class="hud-cell hud-metric">
+                <span class="hud-label">FNV-1a Checksum</span>
+                <span class="hud-value hud-mono hud-accent-green" id="hud-checksum-val">0x811C9DC5</span>
+            </div>
+        </section>
+
         <div id="terminal-container">
             <div class="terminal-header">
                 <div class="window-dots">

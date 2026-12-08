@@ -164,6 +164,115 @@ header {
     font-weight: 500;
 }
 
+/* Live Telemetry HUD Strip */
+.telemetry-hud {
+    display: grid;
+    grid-template-columns: 1.4fr 1.3fr 0.9fr 1fr;
+    background: rgba(15, 15, 17, 0.94);
+    border: 1px solid var(--border-subtle);
+    border-radius: 6px;
+    backdrop-filter: blur(8px);
+    overflow: hidden;
+    flex-shrink: 0;
+}
+
+.hud-cell {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 7px;
+    padding: 9px 14px;
+    border-right: 1px solid var(--border-subtle);
+    min-width: 0;
+}
+
+.hud-cell:last-child {
+    border-right: none;
+}
+
+.hud-label-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.hud-label {
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+.hud-value {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.hud-mono {
+    font-family: var(--font-mono);
+}
+
+.hud-accent-orange {
+    color: var(--accent-orange);
+}
+
+.hud-accent-green {
+    color: var(--accent-green);
+}
+
+.hud-ticks {
+    display: flex;
+    gap: 3px;
+    width: 100%;
+}
+
+.hud-tick {
+    flex: 1;
+    height: 6px;
+    border-radius: 1px;
+    background: #1a1a20;
+    transition: background-color 120ms ease;
+}
+
+.hud-tick.is-done {
+    background: var(--accent-green);
+}
+
+.hud-tick.is-active {
+    background: var(--accent-orange);
+}
+
+.hud-gauge-track {
+    width: 100%;
+    height: 6px;
+    border-radius: 1px;
+    background: #1a1a20;
+    overflow: hidden;
+}
+
+.hud-gauge-fill {
+    height: 100%;
+    width: 0%;
+    background: var(--accent-green);
+    transition: width 120ms ease, background-color 120ms ease;
+}
+
+.hud-gauge-fill.is-warn {
+    background: var(--accent-orange);
+}
+
+.hud-gauge-fill.is-danger {
+    background: var(--accent-red);
+}
+
 /* Main Terminal Container */
 main {
     flex: 1;
@@ -333,6 +442,19 @@ footer {
     }
     .brand-pill {
         display: none;
+    }
+    .telemetry-hud {
+        grid-template-columns: 1fr 1fr;
+    }
+    .hud-cell {
+        padding: 8px 10px;
+        border-bottom: 1px solid var(--border-subtle);
+    }
+    .hud-cell:nth-child(2n) {
+        border-right: none;
+    }
+    .hud-cell:nth-last-child(-n+2) {
+        border-bottom: none;
     }
     #terminal-window {
         padding: 12px 14px;

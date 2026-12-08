@@ -1358,6 +1358,80 @@ function formatBytes(bytes) {
 }
 
 /**
+ * Updates the Live Telemetry HUD Strip (chunk ticks, <=5MB slice heap gauge, MB/s throughput, FNV-1a).
+ */
+function updateTelemetryHUD(stats) {
+    if (typeof document === 'undefined') return;
+    const chunk = stats.chunk || 0;
+    const totalChunks = stats.totalChunks || 0;
+    const sliceBytes = stats.sliceBytes || 0;
+    const bytesProcessed = stats.bytesProcessed || 0;
+    const elapsedMs = stats.elapsedMs || 0;
+    const checksum = (stats.checksum !== undefined ? stats.checksum : 0x811c9dc5) >>> 0;
+
+    const chunksEl = document.getElementById('hud-chunks-val');
+    if (chunksEl) chunksEl.textContent = `${chunk} / ${totalChunks}`;
+
+    const ticksEl = document.getElementById('hud-chunk-ticks');
+    if (ticksEl && ticksEl.children.length > 0) {
+        const ticks = ticksEl.children;
+        const count = ticks.length;
+        const doneCount = totalChunks > 0 ? Math.min(count, Math.round((chunk / totalChunks) * count)) : 0;
+        for (let i = 0; i < count; i++) {
+            ticks[i].classList.remove('is-done', 'is-active');
+            if (i < doneCount) {
+                ticks[i].classList.add('is-done');
+            } else if (i === doneCount && chunk > 0 && chunk < totalChunks) {
+                ticks[i].classList.add('is-active');
+            }
+        }
+    }
+
+    const heapLimit = 5 * 1024 * 1024;
+    const sliceMB = sliceBytes / (1024 * 1024);
+    const heapPct = Math.min(100, (sliceBytes / heapLimit) * 100);
+    const heapValEl = document.getElementById('hud-heap-val');
+    if (heapValEl) heapValEl.textContent = `${sliceMB.toFixed(2)} / 5.00 MB`;
+
+    const heapBarEl = document.getElementById('hud-heap-bar');
+    if (heapBarEl) {
+        heapBarEl.style.width = `${heapPct.toFixed(1)}%`;
+        heapBarEl.classList.remove('is-warn', 'is-danger');
+        if (sliceBytes > heapLimit) {
+            heapBarEl.classList.add('is-danger');
+        } else if (heapPct >= 75) {
+            heapBarEl.classList.add('is-warn');
+        }
+    }
+
+    const throughputEl = document.getElementById('hud-throughput-val');
+    if (throughputEl) {
+        const mbps = elapsedMs > 0 ? (bytesProcessed / (1024 * 1024)) / (elapsedMs / 1000) : 0;
+        throughputEl.textContent = `${mbps.toFixed(2)} MB/s`;
+    }
+
+    const checksumEl = document.getElementById('hud-checksum-val');
+    if (checksumEl) {
+        checksumEl.textContent = '0x' + checksum.toString(16).toUpperCase().padStart(8, '0');
+    }
+}
+
+function resetTelemetryHUD() {
+    updateTelemetryHUD({
+        chunk: 0,
+        totalChunks: 0,
+        sliceBytes: 0,
+        bytesProcessed: 0,
+        elapsedMs: 0,
+        checksum: 0x811c9dc5
+    });
+}
+
+if (typeof window !== 'undefined') {
+    window.koshTelemetry = { update: updateTelemetryHUD, reset: resetTelemetryHUD };
+}
+
+/**
  * Streams a large file into WASM linear memory in strictly 5MB slices using the File.slice() API.
  * Calls Module._process_chunk on each slice and immediately frees the chunk pointer via Module._free()
  * to guarantee a flat, bounded RAM footprint (<= 5MB).
@@ -1379,6 +1453,7 @@ async function streamFileInChunks(file, onProgress) {
     } else if (typeof Module.ccall === 'function') {
         try { Module.ccall('stream_reset', null, [], []); } catch (e) {}
     }
+    resetTelemetryHUD();
 
     const CHUNK_SIZE = 5 * 1024 * 1024; // Strictly 5MB slices
     const totalSize = file.size || 0;
@@ -1441,6 +1516,17 @@ async function streamFileInChunks(file, onProgress) {
 
             bytesProcessed += sliceSize;
             const percent = Math.min(100, Math.round((bytesProcessed / totalSize) * 100));
+            const nowTime = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+            const liveChecksum = (typeof Module._stream_get_checksum === 'function') ? (Module._stream_get_checksum() >>> 0) : 0x811c9dc5;
+
+            updateTelemetryHUD({
+                chunk: chunkIndex,
+                totalChunks,
+                sliceBytes: sliceSize,
+                bytesProcessed,
+                elapsedMs: Math.max(1, nowTime - startTime),
+                checksum: liveChecksum
+            });
 
             // Render terminal progress bar
             const barWidth = 24;
@@ -1476,6 +1562,15 @@ async function streamFileInChunks(file, onProgress) {
     if (typeof Module._stream_get_checksum === 'function') {
         checksum = Module._stream_get_checksum() >>> 0;
     }
+
+    updateTelemetryHUD({
+        chunk: chunkIndex,
+        totalChunks,
+        sliceBytes: 0,
+        bytesProcessed,
+        elapsedMs: Math.max(1, elapsedMs),
+        checksum
+    });
 
     termPrint(`Stream complete: ${formatBytes(bytesProcessed)} processed across ${chunkIndex} chunks in ${elapsedMs}ms. Checksum: 0x${checksum.toString(16).toUpperCase()}. RAM usage: flat <= 5MB.`, 'success');
 

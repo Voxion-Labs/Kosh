@@ -10,7 +10,8 @@
     "fork_write_permissions": "strictly_denied",
     "authorized_actors": [
       "Voxion-Labs",
-      "github-actions[bot]"
+      "R-Jena",
+      "voxion-bot"
     ]
   },
   "ledger": {

@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [ main ]
 
+# Strictly read-only token for CI checks (prevents external PR write escalation)
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest

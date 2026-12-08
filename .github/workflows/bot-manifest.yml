@@ -1,4 +1,4 @@
-name: Bot Manifest Ledger
+name: Voxion Bot Ledger
 
 on:
   push:
@@ -6,60 +6,76 @@ on:
     paths-ignore:
       - 'bot-manifest.json'
 
-permissions:
-  contents: write
+# Least-privilege default: deny all token permissions globally
+permissions: {}
+
+concurrency:
+  group: voxion-bot-ledger
+  cancel-in-progress: false
 
 jobs:
   update-ledger:
-    # Strictly isolate execution to the upstream repo, blocking external fork or PR privilege escalation
-    if: github.repository == 'Voxion-Labs/Kosh'
+    # Strictly isolate execution to direct pushes on upstream main by authorized maintainers only;
+    # blocks forks, pull_request events, external actors, and bot self-triggers.
+    if: >-
+      github.repository == 'Voxion-Labs/Kosh' &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/main' &&
+      github.actor != 'github-actions[bot]' &&
+      github.actor != 'voxion-bot' &&
+      github.actor != 'voxion-bot[bot]' &&
+      (github.actor == 'R-Jena' || github.actor == 'Voxion-Labs') &&
+      !contains(github.event.head_commit.message, '[skip ci]')
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
         with:
           fetch-depth: 2
-          token: ${{ secrets.GITHUB_TOKEN }}
+          ref: refs/heads/main
+          token: ${{ secrets.VOXION_BOT_TOKEN || secrets.GITHUB_TOKEN }}
 
       - name: Update Bot Manifest Ledger
         run: |
-          COMMIT_SHA="${{ github.sha }}"
-          COMMIT_MSG=$(git log -1 --pretty=format:"%s" | sed 's/"/\\"/g')
-          COMMIT_AUTHOR=$(git log -1 --pretty=format:"%an")
-          TIMESTAMP=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+          export COMMIT_SHA="$(git rev-parse HEAD)"
+          export COMMIT_MSG="$(git log -1 --pretty=format:%s)"
+          export COMMIT_AUTHOR="$(git log -1 --pretty=format:%an)"
+          export TIMESTAMP="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
-          python3 -c "
+          python3 - <<'PY'
           import json, os
 
-          manifest_path = 'bot-manifest.json'
-          with open(manifest_path, 'r') as f:
+          manifest_path = "bot-manifest.json"
+          with open(manifest_path, "r", encoding="utf-8") as f:
               data = json.load(f)
 
-          data['ledger']['last_commit_sha'] = os.environ.get('COMMIT_SHA', '')
-          data['ledger']['last_commit_message'] = os.environ.get('COMMIT_MSG', '')
-          data['ledger']['last_commit_author'] = os.environ.get('COMMIT_AUTHOR', '')
-          data['ledger']['last_updated_utc'] = os.environ.get('TIMESTAMP', '')
-          data['ledger']['build_status'] = 'verified'
+          data["ledger"]["last_commit_sha"] = os.environ["COMMIT_SHA"]
+          data["ledger"]["last_commit_message"] = os.environ["COMMIT_MSG"]
+          data["ledger"]["last_commit_author"] = os.environ["COMMIT_AUTHOR"]
+          data["ledger"]["last_updated_utc"] = os.environ["TIMESTAMP"]
+          data["ledger"]["build_status"] = "verified"
 
-          with open(manifest_path, 'w') as f:
+          with open(manifest_path, "w", encoding="utf-8") as f:
               json.dump(data, f, indent=2)
-              f.write('\n')
-          "
-        env:
-          COMMIT_SHA: ${{ github.sha }}
-          COMMIT_MSG: ${{ github.event.head_commit.message }}
-          COMMIT_AUTHOR: ${{ github.event.head_commit.author.name }}
-          TIMESTAMP: ${{ github.event.head_commit.timestamp }}
+              f.write("\n")
+          PY
 
-      - name: Commit and Push Ledger Update
+      - name: Commit and Push Ledger Update as voxion-bot
         run: |
-          git config --global user.name "github-actions[bot]"
-          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add bot-manifest.json
+          git config user.name "voxion-bot"
+          git config user.email "voxion-bot@users.noreply.github.com"
 
-          # Only commit if changes are present
-          if ! git diff --staged --quiet; then
+          git reset
+          git add -- bot-manifest.json
+
+          CHANGED="$(git diff --staged --name-only)"
+          if [ "$CHANGED" = "bot-manifest.json" ]; then
             git commit -m "chore(bot): update bot-manifest ledger [skip ci]"
-            git push origin main
+            git push origin HEAD:refs/heads/main
+          elif [ -n "$CHANGED" ]; then
+            echo "Refusing to commit unexpected files: $CHANGED"
+            exit 1
           fi

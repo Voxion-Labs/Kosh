@@ -15,10 +15,10 @@
     ]
   },
   "ledger": {
-    "last_commit_sha": "f827b1576d277f17ca6442f2b7e4dd17b5fec5d8",
-    "last_commit_message": "feat(ui): add Live Telemetry HUD strip with chunk ticks, <=5MB heap gauge, throughput, and FNV-1a",
+    "last_commit_sha": "fdebdfa34fa4a637beff58c258c199a420066308",
+    "last_commit_message": "feat(wasm,ui): wire kosh.wasm minimal runtime, purge JS fallbacks, deduplicate Go partials, and bind 5MB ingest/xray dumb-pipe",
     "last_commit_author": "R-Jena",
-    "last_updated_utc": "2026-12-08T06:31:23Z",
+    "last_updated_utc": "2026-12-08T06:35:43Z",
     "build_status": "verified",
     "system_architecture": {
       "core_engine": "C11 (WebAssembly)",

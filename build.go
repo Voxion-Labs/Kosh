@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	texttmpl "text/template"
 	"time"
 )
 
@@ -93,6 +94,7 @@ func buildTemplates() {
 		"templates/head.tmpl",
 		"templates/styles.tmpl",
 		"templates/scripts.tmpl",
+		"templates/partials.tmpl",
 	}
 
 	t, err := template.ParseFiles(htmlTmpls...)
@@ -116,20 +118,29 @@ func buildTemplates() {
 }
 
 func buildTerminal() {
-	fmt.Println("--> Compiling terminal emulator (templates/terminal.tmpl -> public/app.js)...")
+	fmt.Println("--> Compiling terminal emulator (templates/terminal.tmpl + partials -> public/app.js)...")
 
-	content, err := os.ReadFile(filepath.Join("templates", "terminal.tmpl"))
+	t, err := texttmpl.ParseFiles(
+		filepath.Join("templates", "terminal.tmpl"),
+		filepath.Join("templates", "partials.tmpl"),
+	)
 	if err != nil {
-		log.Fatalf("Error reading templates/terminal.tmpl: %v", err)
+		log.Fatalf("Error parsing terminal templates: %v", err)
 	}
 
-	minified := minifyJS(string(content))
+	var buf bytes.Buffer
+	if err := t.ExecuteTemplate(&buf, "terminal.tmpl", defaultConfig); err != nil {
+		log.Fatalf("Error executing terminal template: %v", err)
+	}
+
+	raw := buf.String()
+	minified := minifyJS(raw)
 	err = os.WriteFile(filepath.Join("public", "app.js"), []byte(minified), 0644)
 	if err != nil {
 		log.Fatalf("Error writing public/app.js: %v", err)
 	}
 
-	fmt.Printf("    Generated public/app.js (%d -> %d bytes)\n", len(content), len(minified))
+	fmt.Printf("    Generated public/app.js (%d -> %d bytes)\n", len(raw), len(minified))
 }
 
 func buildExtension() {

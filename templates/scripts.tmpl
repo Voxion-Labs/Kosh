@@ -1,7 +1,26 @@
 {{define "scripts"}}
-    <!-- Pre-compiled Zero-Dependency SQLite-WASM Drop-In with CDN Fallback -->
-    <script src="sqlite3.js" onerror="this.onerror=null;this.src='https://unpkg.com/@sqlite.org/sqlite-wasm@3.46.1-build1/sqlite-wasm/jswasm/sqlite3.js';"></script>
+    <!-- Local SQLite-WASM Drop-In (Zero-CDN) -->
+    <script src="sqlite3.js"></script>
 
-    <!-- Vanilla JS Terminal Emulator with Cache-Busting Version Query -->
+    <!-- Kosh C11 WebAssembly Core (MINIMAL_RUNTIME=1 Bootstrap) -->
+    <script>
+    var Module = window.Module || {};
+    fetch('kosh.wasm?v={{.Version}}')
+        .then(function(r) {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.arrayBuffer();
+        })
+        .then(function(buf) {
+            Module.wasm = buf;
+            var s = document.createElement('script');
+            s.src = 'kosh.js?v={{.Version}}';
+            document.body.appendChild(s);
+        })
+        .catch(function(err) {
+            window.__koshWasmError = err ? err.message : 'failed to load kosh.wasm';
+        });
+    </script>
+
+    <!-- Dumb-Pipe Terminal UI -->
     <script src="app.js?v={{.Version}}"></script>
 {{end}}

@@ -1,0 +1,257 @@
+{{define "topo_bg"}}
+    <!-- Pure Inline-SVG Dark Contour Topography -->
+    <svg class="topo-bg" aria-hidden="true" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+        <g fill="none" stroke="#1b1b21" stroke-width="1">
+            <path d="M-80 180 C 120 90, 290 220, 480 150 S 810 40, 1020 130 S 1320 210, 1520 110"/>
+            <path d="M-80 235 C 140 140, 310 265, 500 195 S 830 85, 1040 175 S 1340 250, 1520 155"/>
+            <path d="M-80 295 C 165 195, 330 315, 525 245 S 850 135, 1065 225 S 1360 295, 1520 205"/>
+            <path d="M-80 360 C 190 255, 355 370, 550 300 S 870 190, 1090 280 S 1375 345, 1520 260"/>
+            <path d="M-80 430 C 210 325, 380 435, 575 360 S 895 250, 1115 340 S 1390 400, 1520 320"/>
+            <path d="M-80 510 C 220 405, 410 515, 600 435 S 920 325, 1140 410 S 1405 465, 1520 390"/>
+            <path d="M-80 595 C 235 490, 435 595, 625 515 S 945 410, 1165 490 S 1420 540, 1520 470"/>
+            <path d="M-80 685 C 250 580, 460 680, 650 600 S 970 500, 1190 575 S 1435 620, 1520 555"/>
+            <path d="M-80 780 C 265 675, 485 770, 675 690 S 995 595, 1215 665 S 1450 705, 1520 645"/>
+            <path d="M180 460 C 230 370, 390 360, 460 440 C 520 510, 450 620, 340 625 C 230 630, 130 550, 180 460 Z" stroke="#1f1f26"/>
+            <path d="M225 468 C 260 405, 370 398, 420 452 C 465 500, 415 580, 338 583 C 262 586, 190 530, 225 468 Z" stroke="#23232b"/>
+            <path d="M980 210 C 1050 130, 1210 135, 1280 220 C 1345 298, 1275 415, 1150 420 C 1025 425, 915 290, 980 210 Z" stroke="#1f1f26"/>
+            <path d="M1030 222 C 1080 165, 1190 170, 1238 228 C 1282 282, 1235 362, 1150 366 C 1065 370, 982 278, 1030 222 Z" stroke="#23232b"/>
+        </g>
+        <g stroke="#24242c" stroke-width="1">
+            <line x1="336" y1="488" x2="348" y2="488"/>
+            <line x1="342" y1="482" x2="342" y2="494"/>
+            <line x1="1144" y1="268" x2="1156" y2="268"/>
+            <line x1="1150" y1="262" x2="1150" y2="274"/>
+        </g>
+    </svg>
+    <div class="topo-vignette" aria-hidden="true"></div>
+{{end}}
+
+{{define "telemetry_hud"}}
+        <!-- Live Telemetry HUD Strip -->
+        <section class="telemetry-hud" id="telemetry-hud" aria-label="WASM Telemetry HUD">
+            <div class="hud-cell hud-chunks">
+                <div class="hud-label-row">
+                    <span class="hud-label">Stream Chunks</span>
+                    <span class="hud-value hud-mono" id="hud-chunks-val">0 / 0</span>
+                </div>
+                <div class="hud-ticks" id="hud-chunk-ticks" aria-hidden="true">
+                    <span class="hud-tick"></span><span class="hud-tick"></span><span class="hud-tick"></span><span class="hud-tick"></span>
+                    <span class="hud-tick"></span><span class="hud-tick"></span><span class="hud-tick"></span><span class="hud-tick"></span>
+                    <span class="hud-tick"></span><span class="hud-tick"></span><span class="hud-tick"></span><span class="hud-tick"></span>
+                    <span class="hud-tick"></span><span class="hud-tick"></span><span class="hud-tick"></span><span class="hud-tick"></span>
+                </div>
+            </div>
+            <div class="hud-cell hud-heap">
+                <div class="hud-label-row">
+                    <span class="hud-label">WASM Slice Heap (&le; 5MB)</span>
+                    <span class="hud-value hud-mono" id="hud-heap-val">0.00 / 5.00 MB</span>
+                </div>
+                <div class="hud-gauge-track">
+                    <div class="hud-gauge-fill" id="hud-heap-bar" style="width:0%"></div>
+                </div>
+            </div>
+            <div class="hud-cell hud-metric">
+                <span class="hud-label">Throughput</span>
+                <span class="hud-value hud-mono hud-accent-orange" id="hud-throughput-val">0.00 MB/s</span>
+            </div>
+            <div class="hud-cell hud-metric">
+                <span class="hud-label">FNV-1a Checksum</span>
+                <span class="hud-value hud-mono hud-accent-green" id="hud-checksum-val">0x811C9DC5</span>
+            </div>
+        </section>
+{{end}}
+
+{{define "term_ui_js"}}
+function escapeHtml(str) {
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+}
+
+function createTerminalUI(cfg) {
+    const getBody = cfg.getBody;
+    const getWindow = cfg.getWindow;
+    const getActiveLine = cfg.getActiveLine;
+    const getActiveInput = cfg.getActiveInput;
+    const getHiddenInput = cfg.getHiddenInput;
+    const promptHtml = cfg.promptHtml || '<span class="prompt">kosh &gt;</span>';
+    const onExecute = cfg.onExecute;
+
+    let currentBuffer = '';
+    const commandHistory = [];
+    let historyIndex = -1;
+    let lastPasteTime = 0;
+    let lastPastedText = '';
+
+    function scrollToBottom() {
+        const win = getWindow();
+        if (win) win.scrollTop = win.scrollHeight;
+    }
+
+    function updateInputDisplay() {
+        const activeInput = getActiveInput();
+        if (activeInput) activeInput.textContent = currentBuffer;
+        const hiddenInput = getHiddenInput();
+        if (hiddenInput && hiddenInput.value !== currentBuffer) hiddenInput.value = '';
+        scrollToBottom();
+    }
+
+    function termPrint(text, type = '') {
+        const body = getBody();
+        if (!body) return;
+        const line = document.createElement('div');
+        line.className = `term-output ${type ? 'term-' + type : ''}`;
+        line.innerHTML = escapeHtml(text);
+        const activeLine = getActiveLine();
+        if (activeLine) body.insertBefore(line, activeLine);
+        else body.appendChild(line);
+        scrollToBottom();
+    }
+
+    function termClear() {
+        const body = getBody();
+        if (!body) return;
+        const activeLine = getActiveLine();
+        body.innerHTML = '';
+        if (activeLine) body.appendChild(activeLine);
+        currentBuffer = '';
+        updateInputDisplay();
+    }
+
+    function renderScanReport(report) {
+        if (!report) return;
+        const isVuln = report.includes('[!] ZERO-TRUST SCANNER') || report.includes('[VULN #');
+        const type = isVuln ? 'error' : 'success';
+        for (const line of report.split('\n')) {
+            if (line.trim().length > 0) termPrint(line, type);
+        }
+    }
+
+    function commitCommand() {
+        const cmd = currentBuffer;
+        const body = getBody();
+        const activeLine = getActiveLine();
+        if (activeLine && body) {
+            const historyLine = document.createElement('div');
+            historyLine.className = 'term-line';
+            historyLine.innerHTML = `${promptHtml} <span class="term-cmd">${escapeHtml(cmd)}</span>`;
+            body.insertBefore(historyLine, activeLine);
+        }
+        if (cmd.trim()) {
+            commandHistory.push(cmd);
+            historyIndex = commandHistory.length;
+        }
+        currentBuffer = '';
+        const hiddenInput = getHiddenInput();
+        if (hiddenInput) hiddenInput.value = '';
+        updateInputDisplay();
+        if (cmd.trim() && typeof onExecute === 'function') onExecute(cmd);
+    }
+
+    function handlePasteText(text) {
+        if (!text || typeof text !== 'string') return;
+        let cleaned = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim();
+        if (!cleaned) return;
+        const now = Date.now();
+        if (now - lastPasteTime < 150 && lastPastedText === cleaned) return;
+        lastPasteTime = now;
+        lastPastedText = cleaned;
+        cleaned = cleaned.replace(/\n+/g, ' ');
+        if (!currentBuffer.trim() && /^https?:\/\//i.test(cleaned)) {
+            currentBuffer = 'fetch ' + cleaned;
+        } else {
+            currentBuffer += cleaned;
+        }
+        updateInputDisplay();
+    }
+
+    async function pasteFromClipboard() {
+        try {
+            if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.readText) {
+                const text = await navigator.clipboard.readText();
+                if (text) {
+                    handlePasteText(text);
+                    return true;
+                }
+            }
+        } catch (_) {}
+        return false;
+    }
+
+    function focusInput() {
+        const hiddenInput = getHiddenInput();
+        if (hiddenInput && typeof hiddenInput.focus === 'function') hiddenInput.focus();
+    }
+
+    function handleKeydown(e) {
+        if (e.ctrlKey || e.metaKey) {
+            const key = (e.key || '').toLowerCase();
+            if (key === 'l') {
+                e.preventDefault();
+                termClear();
+            } else if (key === 'c') {
+                e.preventDefault();
+                termPrint('^C', 'dim');
+                currentBuffer = '';
+                updateInputDisplay();
+            } else if (key === 'v') {
+                pasteFromClipboard();
+            }
+            return;
+        }
+        if (e.shiftKey && (e.key === 'Insert' || e.code === 'Insert')) {
+            e.preventDefault();
+            pasteFromClipboard();
+            return;
+        }
+        if (e.altKey) return;
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            commitCommand();
+        } else if (e.key === 'Backspace') {
+            e.preventDefault();
+            if (currentBuffer.length > 0) {
+                currentBuffer = currentBuffer.slice(0, -1);
+                updateInputDisplay();
+            }
+        } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            if (historyIndex > 0) {
+                historyIndex--;
+                currentBuffer = commandHistory[historyIndex];
+                updateInputDisplay();
+            }
+        } else if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            if (historyIndex < commandHistory.length - 1) {
+                historyIndex++;
+                currentBuffer = commandHistory[historyIndex];
+                updateInputDisplay();
+            } else {
+                historyIndex = commandHistory.length;
+                currentBuffer = '';
+                updateInputDisplay();
+            }
+        } else if (e.key && e.key.length === 1) {
+            e.preventDefault();
+            currentBuffer += e.key;
+            updateInputDisplay();
+        }
+    }
+
+    return {
+        termPrint,
+        termClear,
+        renderScanReport,
+        updateInputDisplay,
+        scrollToBottom,
+        focusInput,
+        handlePasteText,
+        pasteFromClipboard,
+        handleKeydown
+    };
+}
+{{end}}

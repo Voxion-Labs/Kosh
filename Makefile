@@ -17,7 +17,7 @@ TARGET = kosh
 
 # Emscripten WASM Toolchain & Passive Library Sources
 EMCC = emcc
-EMCC_FLAGS = -I./include -s WASM=1 -s MINIMAL_RUNTIME=1 -s EXPORTED_RUNTIME_METHODS='["ccall", "cwrap", "UTF8ToString"]' -s EXPORTED_FUNCTIONS='["_malloc", "_free", "_filter_logs", "_extract_page_data", "_extract_tables_csv", "_format_csv_table", "_process_chunk", "_stream_reset", "_stream_get_total_bytes", "_stream_get_chunks_count", "_stream_get_checksum", "_stream_get_line_count", "_scan_secrets", "_shell_eval", "_xray_inspect", "_xray_magic", "_xray_hexdump", "_xray_strings", "_xray_entropy_map", "_ingest_reset", "_ingest_chunk", "_ingest_get_rows_count", "_ingest_get_format"]' -s NO_EXIT_RUNTIME=1 -Oz
+EMCC_FLAGS = -I./include -s WASM=1 -s MINIMAL_RUNTIME=1 -s ALLOW_MEMORY_GROWTH=1 -s EXPORTED_RUNTIME_METHODS='["ccall", "cwrap", "UTF8ToString", "HEAPU8"]' -s EXPORTED_FUNCTIONS='["_malloc", "_free", "_filter_logs", "_extract_page_data", "_extract_tables_csv", "_format_csv_table", "_process_chunk", "_stream_reset", "_stream_get_total_bytes", "_stream_get_chunks_count", "_stream_get_checksum", "_stream_get_line_count", "_scan_secrets", "_shell_eval", "_xray_inspect", "_xray_magic", "_xray_hexdump", "_xray_strings", "_xray_entropy_map", "_ingest_reset", "_ingest_chunk", "_ingest_get_rows_count", "_ingest_get_format"]' -s NO_EXIT_RUNTIME=1 -Oz
 WASM_SRCS = $(SRC_DIR)/crypto.c $(SRC_DIR)/filter.c $(SRC_DIR)/validator.c $(SRC_DIR)/utils.c $(SRC_DIR)/shell_eval.c $(SRC_DIR)/html_parser.c $(SRC_DIR)/ingest.c $(SRC_DIR)/stream.c $(SRC_DIR)/scanner.c $(SRC_DIR)/xray.c
 
 .PHONY: all clean run test build-wasm build-tmpl

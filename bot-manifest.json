@@ -15,10 +15,10 @@
     ]
   },
   "ledger": {
-    "last_commit_sha": "ed776043f427077624c4976d95be342eb8c50c9b",
-    "last_commit_message": "ci(security): replace github-actions[bot] with voxion-bot and enforce strict write permissions",
+    "last_commit_sha": "f827b1576d277f17ca6442f2b7e4dd17b5fec5d8",
+    "last_commit_message": "feat(ui): add Live Telemetry HUD strip with chunk ticks, <=5MB heap gauge, throughput, and FNV-1a",
     "last_commit_author": "R-Jena",
-    "last_updated_utc": "2026-12-08T06:27:42Z",
+    "last_updated_utc": "2026-12-08T06:31:23Z",
     "build_status": "verified",
     "system_architecture": {
       "core_engine": "C11 (WebAssembly)",

@@ -15,6 +15,7 @@ let sqlite3Instance = null;
 let activeSqliteDb = null;
 
 {{template "wasm_bridge_js" .}}
+{{template "deep_audit_js" .}}
 
 async function waitForWasmReady(timeoutMs = 6000) {
     if (isWasmReady()) return true;
@@ -434,6 +435,14 @@ async function executeCommand(rawCmd) {
                 return;
             }
             await executeSqlQuery(sql);
+            return;
+        }
+
+        if (action === 'scan' && args[0] === '--deep') {
+            await waitForWasmReady();
+            ui.termPrint('Collecting live DOM, hydration JSON, storage, and same-origin <script src> bundles for C11 deep audit...', 'dim');
+            const bundle = await collectDeepAuditBundle();
+            ui.renderScanReport(callShellEval('scan --deep', bundle));
             return;
         }
 

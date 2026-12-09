@@ -100,6 +100,36 @@ int main(void) {
     free(rep_trie);
     printf("PASS: Trie prefix dispatch verified for GCP, GitLab, and Private Key.\n");
 
+    // 9. Deep audit bundle test (DOM + HYDRATION + STORAGE + SCRIPT)
+    char deep_bundle[512];
+    snprintf(deep_bundle, sizeof(deep_bundle),
+        "<<<KOSH_SECTION:DOM>>>\n<html><body>Safe page</body></html>\n"
+        "<<<KOSH_SECTION:HYDRATION>>>\n{\"token\":\"%s%s\"}\n"
+        "<<<KOSH_SECTION:STORAGE>>>\nlocalStorage.api_key=%s%s\n"
+        "<<<KOSH_SECTION:SCRIPT:/app.js>>>\nconsole.log('ok');\n",
+        "ghp_", "0123456789abcdefghijklmnopqrstuvwxyz01",
+        "AKIA", "IOSFODNN7EXAMPLE");
+    char *deep_rep = scan_deep_bundle(deep_bundle);
+    assert(deep_rep != NULL);
+    assert(strstr(deep_rep, "DEEP AUDIT") != NULL);
+    assert(strstr(deep_rep, "2 VULNERABILITY(IES) ACROSS 4 SURFACE(S)") != NULL);
+    assert(strstr(deep_rep, "[SURFACE: DOM]") != NULL);
+    assert(strstr(deep_rep, "[SURFACE: HYDRATION]") != NULL);
+    assert(strstr(deep_rep, "[SURFACE: STORAGE]") != NULL);
+    assert(strstr(deep_rep, "[SURFACE: SCRIPT:/app.js]") != NULL);
+    free(deep_rep);
+
+    char *deep_clean = scan_deep_bundle("<<<KOSH_SECTION:DOM>>>\n<p>clean</p>\n<<<KOSH_SECTION:STORAGE>>>\n");
+    assert(deep_clean != NULL);
+    assert(strstr(deep_clean, "[CLEAN] Zero-Trust Scanner (DEEP AUDIT): 0 vulnerabilities across 2 surface(s)") != NULL);
+    free(deep_clean);
+
+    char *deep_null = scan_deep_bundle(NULL);
+    assert(deep_null != NULL);
+    assert(strstr(deep_null, "[CLEAN]") != NULL);
+    free(deep_null);
+    printf("PASS: scan_deep_bundle multi-surface audit verified.\n");
+
     printf("All test_scanner checks passed successfully!\n");
     return 0;
 }

@@ -710,3 +710,116 @@ char* scan_secrets(char *text) {
     strbuf_free(&findings);
     return strbuf_detach(&out);
 }
+
+static void append_deep_section_result(strbuf_t *report, const char *sec_name, const char *sec_body, size_t sec_len, size_t *total_vulns) {
+    char *copy = (char*)malloc(sec_len + 1);
+    if (!copy) return;
+    if (sec_len > 0) memcpy(copy, sec_body, sec_len);
+    copy[sec_len] = '\0';
+
+    char *sec_report = scan_secrets(copy);
+    secure_zero(copy, sec_len);
+    free(copy);
+    if (!sec_report) return;
+
+    const char *vuln_hdr = strstr(sec_report, "[!] ZERO-TRUST SCANNER: ");
+    if (vuln_hdr) {
+        unsigned long sec_vulns = 0;
+        if (sscanf(vuln_hdr, "[!] ZERO-TRUST SCANNER: %lu", &sec_vulns) == 1) {
+            *total_vulns += (size_t)sec_vulns;
+        }
+        char banner[192];
+        snprintf(banner, sizeof(banner), "\n[SURFACE: %.120s] (%lu bytes) — %lu finding(s)\n",
+                 sec_name, (unsigned long)sec_len, sec_vulns);
+        strbuf_append_cstr(report, banner);
+        strbuf_append_cstr(report, sec_report);
+    } else {
+        char banner[192];
+        snprintf(banner, sizeof(banner), "[SURFACE: %.120s] (%lu bytes) — CLEAN\n",
+                 sec_name, (unsigned long)sec_len);
+        strbuf_append_cstr(report, banner);
+    }
+
+    secure_zero(sec_report, strlen(sec_report));
+    free(sec_report);
+}
+
+EMSCRIPTEN_KEEPALIVE
+char* scan_deep_bundle(const char *bundle) {
+    if (!bundle || bundle[0] == '\0') {
+        char *res = (char*)malloc(96);
+        if (res) snprintf(res, 96, "[CLEAN] Zero-Trust Deep Audit: Empty bundle. 0 vulnerabilities detected.\n");
+        return res;
+    }
+
+    const char *tag_prefix = "<<<KOSH_SECTION:";
+    const size_t prefix_len = strlen(tag_prefix);
+    const char *tag_suffix = ">>>";
+    const size_t suffix_len = strlen(tag_suffix);
+
+    strbuf_t body;
+    if (!strbuf_init(&body, 1024)) return NULL;
+
+    size_t sections_scanned = 0;
+    size_t total_bytes = 0;
+    size_t total_vulns = 0;
+
+    const char *first_marker = strstr(bundle, tag_prefix);
+    if (!first_marker) {
+        size_t len = strlen(bundle);
+        sections_scanned = 1;
+        total_bytes = len;
+        append_deep_section_result(&body, "RAW", bundle, len, &total_vulns);
+    } else {
+        const char *cur = first_marker;
+        while (cur && strncmp(cur, tag_prefix, prefix_len) == 0) {
+            const char *name_start = cur + prefix_len;
+            const char *name_end = strstr(name_start, tag_suffix);
+            if (!name_end) break;
+
+            char sec_name[128];
+            size_t name_len = (size_t)(name_end - name_start);
+            if (name_len >= sizeof(sec_name)) name_len = sizeof(sec_name) - 1;
+            memcpy(sec_name, name_start, name_len);
+            sec_name[name_len] = '\0';
+
+            const char *sec_start = name_end + suffix_len;
+            if (*sec_start == '\r') sec_start++;
+            if (*sec_start == '\n') sec_start++;
+
+            const char *next_marker = strstr(sec_start, tag_prefix);
+            const char *sec_end = next_marker ? next_marker : (sec_start + strlen(sec_start));
+            size_t sec_len = (size_t)(sec_end - sec_start);
+
+            sections_scanned++;
+            total_bytes += sec_len;
+            append_deep_section_result(&body, sec_name, sec_start, sec_len, &total_vulns);
+
+            cur = next_marker;
+        }
+    }
+
+    strbuf_t out;
+    if (!strbuf_init(&out, body.len + 256)) {
+        strbuf_free(&body);
+        return NULL;
+    }
+
+    char header[256];
+    if (total_vulns > 0) {
+        snprintf(header, sizeof(header),
+            "[!] ZERO-TRUST SCANNER (DEEP AUDIT): %lu VULNERABILITY(IES) ACROSS %lu SURFACE(S) (%lu bytes)\n"
+            "================================================================================\n",
+            (unsigned long)total_vulns, (unsigned long)sections_scanned, (unsigned long)total_bytes);
+    } else {
+        snprintf(header, sizeof(header),
+            "[CLEAN] Zero-Trust Scanner (DEEP AUDIT): 0 vulnerabilities across %lu surface(s) (%lu bytes)\n"
+            "================================================================================\n",
+            (unsigned long)sections_scanned, (unsigned long)total_bytes);
+    }
+    strbuf_append_cstr(&out, header);
+    strbuf_append(&out, body.data, body.len);
+    strbuf_free(&body);
+
+    return strbuf_detach(&out);
+}

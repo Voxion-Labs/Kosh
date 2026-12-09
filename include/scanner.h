@@ -40,4 +40,16 @@
 EMSCRIPTEN_KEEPALIVE
 char* scan_secrets(char *text);
 
+/**
+ * Performs a multi-surface deep audit over a structured bundle containing
+ * `<<<KOSH_SECTION:NAME>>>` markers (DOM, HYDRATION, STORAGE, SCRIPT:<url>).
+ * Invokes the pure C11 secret & entropy scanner across each surface and
+ * aggregates per-surface vulnerability findings.
+ *
+ * @param bundle Null-terminated deep-audit payload (may be plain text or sectioned).
+ * @return Newly allocated null-terminated deep-audit report (caller frees via free()).
+ */
+EMSCRIPTEN_KEEPALIVE
+char* scan_deep_bundle(const char *bundle);
+
 #endif /* SCANNER_H */

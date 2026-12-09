@@ -177,7 +177,7 @@ static char* build_help_text(void) {
         "  extract-tables    - Extract all <table> blocks into RFC 4180 CSV\n"
         "  nuke-ads          - Extract ad/tracking <script> blocks via C parser\n"
         "  filter <keyword>  - BMH O(N) newline-isolated filter over stdin/logs\n"
-        "  scan [text]       - Zero-Trust Prefix-Trie + entropy secret scanner\n"
+        "  scan [--deep] [txt] - Zero-Trust Trie + entropy scanner (or multi-surface deep audit)\n"
         "  b64 [-e|-d] [txt] - RFC 4648 Base64 encode/decode (supports pipe stdin)\n"
         "  hash [text]       - FIPS 180-4 SHA-256 hex digest (supports pipe stdin)\n"
         "  check [json]      - Single-pass AST-free JSON syntax validator\n"
@@ -268,6 +268,12 @@ static char* eval_stage(const pipe_stage_t *st, const char *input) {
         return filter_logs(in, arg);
     }
     if (strcmp(cmd, "scan") == 0) {
+        if (strncmp(arg, "--deep", 6) == 0 && (arg[6] == '\0' || isspace((unsigned char)arg[6]))) {
+            const char *tail = arg + 6;
+            while (*tail && isspace((unsigned char)*tail)) tail++;
+            const char *payload = (in[0] != '\0') ? in : tail;
+            return scan_deep_bundle(payload);
+        }
         const char *target = (arg[0] != '\0') ? arg : in;
         char *copy = dup_cstr(target);
         if (!copy) return NULL;

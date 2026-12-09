@@ -316,3 +316,66 @@ function callShellEval(cmd, stdinText = '') {
     }
 }
 {{end}}
+
+{{define "deep_audit_js"}}
+async function collectDeepAuditBundle() {
+    const parts = [];
+    const html = (typeof document !== 'undefined' && document.documentElement) ? document.documentElement.outerHTML : '';
+    parts.push('<<<KOSH_SECTION:DOM>>>\n' + html);
+
+    const hydrations = [];
+    if (typeof document !== 'undefined') {
+        document.querySelectorAll('script').forEach((s) => {
+            if (s.src) return;
+            const id = (s.id || '').toUpperCase();
+            const typ = (s.type || '').toLowerCase();
+            const txt = s.textContent || '';
+            if (!txt.trim()) return;
+            if (id === '__NEXT_DATA__' || id === '__NUXT_DATA__' || typ === 'application/json' || typ === 'application/ld+json' ||
+                /__NEXT_DATA__|__NUXT__|__INITIAL_STATE__|__APOLLO_STATE__|__REDUX_STATE__/.test(txt)) {
+                hydrations.push(`[${s.id || typ || 'inline-hydration'}]\n${txt.slice(0, 262144)}`);
+            }
+        });
+    }
+    parts.push('<<<KOSH_SECTION:HYDRATION>>>\n' + hydrations.join('\n'));
+
+    const storageLines = [];
+    const dumpStorage = (label, store) => {
+        try {
+            if (!store) return;
+            for (let i = 0; i < store.length; i++) {
+                const k = store.key(i);
+                storageLines.push(`${label}.${k}=${store.getItem(k)}`);
+            }
+        } catch (_) {}
+    };
+    if (typeof localStorage !== 'undefined') dumpStorage('localStorage', localStorage);
+    if (typeof sessionStorage !== 'undefined') dumpStorage('sessionStorage', sessionStorage);
+    parts.push('<<<KOSH_SECTION:STORAGE>>>\n' + storageLines.join('\n'));
+
+    if (typeof document !== 'undefined' && typeof location !== 'undefined') {
+        const seen = new Set();
+        const urls = [];
+        document.querySelectorAll('script[src]').forEach((s) => {
+            try {
+                const u = new URL(s.getAttribute('src'), location.href);
+                if (u.origin === location.origin && !seen.has(u.href)) {
+                    seen.add(u.href);
+                    urls.push(u);
+                }
+            } catch (_) {}
+        });
+        for (const u of urls.slice(0, 20)) {
+            try {
+                const resp = await fetch(u.href, { credentials: 'same-origin' });
+                if (resp.ok) {
+                    const text = await resp.text();
+                    parts.push(`<<<KOSH_SECTION:SCRIPT:${u.pathname}>>>\n${text.slice(0, 262144)}`);
+                }
+            } catch (_) {}
+        }
+    }
+
+    return parts.join('\n');
+}
+{{end}}

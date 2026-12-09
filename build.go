@@ -117,62 +117,35 @@ func buildTemplates() {
 	fmt.Printf("    Generated public/index.html (%d bytes, CSS/JS minified)\n", len(cleanHTML))
 }
 
-func buildTerminal() {
-	fmt.Println("--> Compiling terminal emulator (templates/terminal.tmpl + partials -> public/app.js)...")
-
+func renderJSTemplate(tmplName, outPath string) {
 	t, err := texttmpl.ParseFiles(
-		filepath.Join("templates", "terminal.tmpl"),
+		filepath.Join("templates", tmplName),
 		filepath.Join("templates", "partials.tmpl"),
 	)
 	if err != nil {
-		log.Fatalf("Error parsing terminal templates: %v", err)
+		log.Fatalf("Error parsing %s: %v", tmplName, err)
 	}
-
 	var buf bytes.Buffer
-	if err := t.ExecuteTemplate(&buf, "terminal.tmpl", defaultConfig); err != nil {
-		log.Fatalf("Error executing terminal template: %v", err)
+	if err := t.ExecuteTemplate(&buf, tmplName, defaultConfig); err != nil {
+		log.Fatalf("Error executing %s: %v", tmplName, err)
 	}
-
 	raw := buf.String()
 	minified := minifyJS(raw)
-	err = os.WriteFile(filepath.Join("public", "app.js"), []byte(minified), 0644)
-	if err != nil {
-		log.Fatalf("Error writing public/app.js: %v", err)
+	if err := os.WriteFile(outPath, []byte(minified), 0644); err != nil {
+		log.Fatalf("Error writing %s: %v", outPath, err)
 	}
+	fmt.Printf("    Generated %s (%d -> %d bytes)\n", outPath, len(raw), len(minified))
+}
 
-	fmt.Printf("    Generated public/app.js (%d -> %d bytes)\n", len(raw), len(minified))
+func buildTerminal() {
+	fmt.Println("--> Compiling terminal emulator (templates/terminal.tmpl + partials -> public/app.js)...")
+	renderJSTemplate("terminal.tmpl", filepath.Join("public", "app.js"))
 }
 
 func buildExtension() {
-	fmt.Println("--> Compiling browser extension assets (templates/*.tmpl -> content.js, background.js)...")
-
-	// Compile content.js
-	if contentScript, err := os.ReadFile(filepath.Join("templates", "content.tmpl")); err == nil {
-		minified := minifyJS(string(contentScript))
-		if err := os.WriteFile("content.js", []byte(minified), 0644); err != nil {
-			log.Fatalf("Error writing content.js: %v", err)
-		}
-		fmt.Printf("    Generated content.js (%d -> %d bytes)\n", len(contentScript), len(minified))
-	}
-
-	// Compile background.js from background.tmpl + partials.tmpl
-	bgTmpl, err := texttmpl.ParseFiles(
-		filepath.Join("templates", "background.tmpl"),
-		filepath.Join("templates", "partials.tmpl"),
-	)
-	if err != nil {
-		log.Fatalf("Error parsing background templates: %v", err)
-	}
-	var bgBuf bytes.Buffer
-	if err := bgTmpl.ExecuteTemplate(&bgBuf, "background.tmpl", defaultConfig); err != nil {
-		log.Fatalf("Error executing background template: %v", err)
-	}
-	bgRaw := bgBuf.String()
-	bgMin := minifyJS(bgRaw)
-	if err := os.WriteFile("background.js", []byte(bgMin), 0644); err != nil {
-		log.Fatalf("Error writing background.js: %v", err)
-	}
-	fmt.Printf("    Generated background.js (%d -> %d bytes)\n", len(bgRaw), len(bgMin))
+	fmt.Println("--> Compiling browser extension assets (templates/*.tmpl + partials -> content.js, background.js)...")
+	renderJSTemplate("content.tmpl", "content.js")
+	renderJSTemplate("background.tmpl", "background.js")
 }
 
 func ensureSqlite() {

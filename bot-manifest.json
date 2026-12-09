@@ -15,10 +15,10 @@
     ]
   },
   "ledger": {
-    "last_commit_sha": "f69e0f2271a43b980c63785fa30d60af9e3a3fe3",
-    "last_commit_message": "chore: remove .gitattributes linguist overrides for genuine C-majority stats",
+    "last_commit_sha": "df8e7f85081c6a7e2bcdfd1366e4c32ab5f090e8",
+    "last_commit_message": "fix(wasm,ui): export KEEPALIVE symbols in MINIMAL_RUNTIME, fix Ctrl+V/paste shortcuts, and remove duplicate demo/logo.png",
     "last_commit_author": "R-Jena",
-    "last_updated_utc": "2026-12-09T08:02:05Z",
+    "last_updated_utc": "2026-12-09T08:17:04Z",
     "build_status": "verified",
     "system_architecture": {
       "core_engine": "C11 (WebAssembly)",

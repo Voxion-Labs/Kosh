@@ -1,60 +1,134 @@
 /**
- * Kosh - Cross-Browser Background Service Worker (Manifest V3)
- * Compatible with Chromium (Chrome, Edge, Brave, Opera) and Firefox (Gecko).
+ * Kosh - Cross-Browser Extension-Origin WASM Worker (Manifest V3)
+ * Loads and executes public/kosh.wasm inside extension origin so strict host-page CSP never blocks WASM.
+ * Compatible with Chromium Service Worker and Firefox Gecko Event Page.
  */
 
 const ext = (typeof browser !== 'undefined' && browser.runtime) ? browser : chrome;
 
-// Listen for extension action icon click in toolbar
-if (ext.action && ext.action.onClicked) {
-    ext.action.onClicked.addListener(async (tab) => {
-        if (!tab || !tab.id) return;
+globalThis.Module = globalThis.Module || {};
+let wasmReadyPromise = null;
 
-        // Skip restricted internal browser URLs
-        if (tab.url && (tab.url.startsWith('chrome://') || tab.url.startsWith('edge://') || tab.url.startsWith('about:'))) {
-            return;
+{{template "wasm_bridge_js" .}}
+
+function loadGlueScript(url) {
+    if (typeof importScripts === 'function') {
+        importScripts(url);
+        return Promise.resolve();
+    }
+    if (typeof document !== 'undefined') {
+        return new Promise((resolve, reject) => {
+            const s = document.createElement('script');
+            s.src = url;
+            s.onload = () => resolve();
+            s.onerror = () => reject(new Error(`Failed to load ${url}`));
+            (document.head || document.documentElement).appendChild(s);
+        });
+    }
+    return Promise.reject(new Error('Unsupported extension worker environment'));
+}
+
+async function ensureKoshWasm() {
+    if (isWasmReady()) return true;
+    if (wasmReadyPromise) return wasmReadyPromise;
+
+    wasmReadyPromise = (async () => {
+        const wasmUrl = ext.runtime.getURL('public/kosh.wasm');
+        const jsUrl = ext.runtime.getURL('public/kosh.js');
+        const resp = await fetch(wasmUrl);
+        if (!resp.ok) {
+            throw new Error(`Failed to fetch public/kosh.wasm (HTTP ${resp.status})`);
         }
+        globalThis.Module.wasm = await resp.arrayBuffer();
+        await loadGlueScript(jsUrl);
 
-        try {
-            await ext.tabs.sendMessage(tab.id, { action: 'toggle_terminal' });
-        } catch (err) {
-            // If content script is not yet active on the tab, dynamically inject it
-            try {
-                if (ext.scripting && ext.scripting.executeScript) {
-                    await ext.scripting.executeScript({
-                        target: { tabId: tab.id },
-                        files: ['content.js']
-                    });
-                }
-            } catch (injectErr) {
-                console.error('Kosh: Script injection failed:', injectErr);
-            }
+        const deadline = Date.now() + 6000;
+        while (Date.now() < deadline) {
+            if (isWasmReady()) return true;
+            await new Promise((r) => setTimeout(r, 20));
+        }
+        throw new Error('kosh.wasm instantiation timed out in extension worker');
+    })().catch((err) => {
+        wasmReadyPromise = null;
+        throw err;
+    });
+
+    return wasmReadyPromise;
+}
+
+async function toggleOrInjectTab(tab) {
+    if (!tab || !tab.id) return;
+    if (tab.url && (tab.url.startsWith('chrome://') || tab.url.startsWith('edge://') || tab.url.startsWith('about:') || tab.url.startsWith('moz-extension://') || tab.url.startsWith('chrome-extension://'))) {
+        return;
+    }
+    try {
+        await ext.tabs.sendMessage(tab.id, { action: 'toggle_terminal' });
+    } catch (_) {
+        if (ext.scripting && ext.scripting.executeScript) {
+            await ext.scripting.executeScript({
+                target: { tabId: tab.id },
+                files: ['content.js']
+            });
+        }
+    }
+}
+
+// Pre-warm WASM on startup/install when possible
+ensureKoshWasm().catch(() => {});
+
+if (ext.action && ext.action.onClicked) {
+    ext.action.onClicked.addListener((tab) => {
+        toggleOrInjectTab(tab).catch((err) => console.error('Kosh: Action toggle failed:', err));
+    });
+}
+
+if (ext.commands && ext.commands.onCommand) {
+    ext.commands.onCommand.addListener(async (command) => {
+        if (command !== 'toggle-terminal') return;
+        const tabs = await ext.tabs.query({ active: true, currentWindow: true });
+        if (tabs && tabs[0]) {
+            toggleOrInjectTab(tabs[0]).catch((err) => console.error('Kosh: Command toggle failed:', err));
         }
     });
 }
 
-// Listen for keyboard command shortcut (Alt+Shift+T)
-if (ext.commands && ext.commands.onCommand) {
-    ext.commands.onCommand.addListener(async (command) => {
-        if (command === 'toggle-terminal') {
-            const tabs = await ext.tabs.query({ active: true, currentWindow: true });
-            if (tabs && tabs[0] && tabs[0].id) {
+if (ext.runtime && ext.runtime.onMessage) {
+    ext.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+        if (!msg || (sender && sender.id && sender.id !== ext.runtime.id)) {
+            return false;
+        }
+        if (msg.action !== 'kosh_wasm_status' && msg.action !== 'kosh_shell_eval' && msg.action !== 'kosh_xray') {
+            return false;
+        }
+
+        (async () => {
+            await ensureKoshWasm();
+            if (msg.action === 'kosh_wasm_status') {
+                return { ok: true, ready: true };
+            }
+            if (msg.action === 'kosh_shell_eval') {
+                const output = callShellEval(String(msg.cmd || ''), String(msg.stdin || ''));
+                return { ok: true, output };
+            }
+            if (msg.action === 'kosh_xray') {
+                const u8 = new Uint8Array(Array.isArray(msg.bytes) ? msg.bytes : []);
+                let bufPtr = 0;
+                let modePtr = 0;
                 try {
-                    await ext.tabs.sendMessage(tabs[0].id, { action: 'toggle_terminal' });
-                } catch (e) {
-                    // Try dynamic injection if content script was not running
-                    try {
-                        if (ext.scripting && ext.scripting.executeScript) {
-                            await ext.scripting.executeScript({
-                                target: { tabId: tabs[0].id },
-                                files: ['content.js']
-                            });
-                        }
-                    } catch (injectErr) {
-                        console.error('Kosh: Keyboard injection failed:', injectErr);
-                    }
+                    bufPtr = wasmAllocBytes(u8, false);
+                    modePtr = wasmAllocCString(String(msg.mode || 'all'));
+                    const output = wasmReadAndFree(Module._xray_inspect(bufPtr, u8.length, modePtr));
+                    return { ok: true, output };
+                } finally {
+                    if (bufPtr) Module._free(bufPtr);
+                    if (modePtr) Module._free(modePtr);
                 }
             }
-        }
+            return { ok: false, error: 'Unsupported action' };
+        })()
+            .then((res) => sendResponse(res))
+            .catch((err) => sendResponse({ ok: false, error: err ? err.message : String(err) }));
+
+        return true;
     });
 }

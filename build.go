@@ -155,14 +155,24 @@ func buildExtension() {
 		fmt.Printf("    Generated content.js (%d -> %d bytes)\n", len(contentScript), len(minified))
 	}
 
-	// Compile background.js
-	if bgScript, err := os.ReadFile(filepath.Join("templates", "background.tmpl")); err == nil {
-		minified := minifyJS(string(bgScript))
-		if err := os.WriteFile("background.js", []byte(minified), 0644); err != nil {
-			log.Fatalf("Error writing background.js: %v", err)
-		}
-		fmt.Printf("    Generated background.js (%d -> %d bytes)\n", len(bgScript), len(minified))
+	// Compile background.js from background.tmpl + partials.tmpl
+	bgTmpl, err := texttmpl.ParseFiles(
+		filepath.Join("templates", "background.tmpl"),
+		filepath.Join("templates", "partials.tmpl"),
+	)
+	if err != nil {
+		log.Fatalf("Error parsing background templates: %v", err)
 	}
+	var bgBuf bytes.Buffer
+	if err := bgTmpl.ExecuteTemplate(&bgBuf, "background.tmpl", defaultConfig); err != nil {
+		log.Fatalf("Error executing background template: %v", err)
+	}
+	bgRaw := bgBuf.String()
+	bgMin := minifyJS(bgRaw)
+	if err := os.WriteFile("background.js", []byte(bgMin), 0644); err != nil {
+		log.Fatalf("Error writing background.js: %v", err)
+	}
+	fmt.Printf("    Generated background.js (%d -> %d bytes)\n", len(bgRaw), len(bgMin))
 }
 
 func ensureSqlite() {

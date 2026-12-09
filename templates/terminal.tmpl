@@ -14,19 +14,7 @@ const SLICE_LIMIT_BYTES = 5 * 1024 * 1024;
 let sqlite3Instance = null;
 let activeSqliteDb = null;
 
-function getHeapU8() {
-    if (typeof Module !== 'undefined' && Module.HEAPU8) return Module.HEAPU8;
-    if (typeof HEAPU8 !== 'undefined') return HEAPU8;
-    return null;
-}
-
-function isWasmReady() {
-    return typeof Module !== 'undefined' &&
-        typeof Module._shell_eval === 'function' &&
-        typeof Module._malloc === 'function' &&
-        typeof Module._free === 'function' &&
-        Boolean(getHeapU8());
-}
+{{template "wasm_bridge_js" .}}
 
 async function waitForWasmReady(timeoutMs = 6000) {
     if (isWasmReady()) return true;
@@ -39,51 +27,6 @@ async function waitForWasmReady(timeoutMs = 6000) {
         await new Promise((r) => setTimeout(r, 25));
     }
     throw new Error('kosh.wasm runtime not ready (ensure make build-wasm ran).');
-}
-
-function wasmAllocBytes(uint8Array, nullTerminate = false) {
-    const extra = nullTerminate ? 1 : 0;
-    const ptr = Module._malloc(uint8Array.length + extra);
-    if (!ptr) throw new Error(`WASM _malloc(${uint8Array.length + extra}) failed`);
-    const heap = getHeapU8();
-    heap.set(uint8Array, ptr);
-    if (nullTerminate) heap[ptr + uint8Array.length] = 0;
-    return ptr;
-}
-
-function wasmAllocCString(str) {
-    const bytes = new TextEncoder().encode((str || '') + '\0');
-    return wasmAllocBytes(bytes, false);
-}
-
-function wasmReadCStr(ptr) {
-    if (!ptr) return '';
-    if (typeof Module.UTF8ToString === 'function') return Module.UTF8ToString(ptr);
-    const heap = getHeapU8();
-    let end = ptr;
-    while (end < heap.length && heap[end] !== 0) end++;
-    return new TextDecoder().decode(heap.subarray(ptr, end));
-}
-
-function wasmReadAndFree(ptr) {
-    if (!ptr) return '';
-    try {
-        return wasmReadCStr(ptr);
-    } finally {
-        Module._free(ptr);
-    }
-}
-
-function callShellEval(cmd, stdinText = '') {
-    const cmdPtr = wasmAllocCString(cmd);
-    const stdinPtr = wasmAllocCString(stdinText);
-    try {
-        const outPtr = Module._shell_eval(cmdPtr, stdinPtr);
-        return wasmReadAndFree(outPtr);
-    } finally {
-        Module._free(cmdPtr);
-        Module._free(stdinPtr);
-    }
 }
 
 function triggerDownload(content, filename, mimeType = 'text/plain;charset=utf-8') {

@@ -9,6 +9,9 @@
     "clipboardRead",
     "clipboardWrite"
   ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';"
+  },
   "action": {
     "default_title": "Toggle Kosh Overlay",
     "default_icon": {

@@ -15,10 +15,10 @@
     ]
   },
   "ledger": {
-    "last_commit_sha": "2720c61397562424f914c4fb0de01d2d3401b097",
-    "last_commit_message": "feat(ext,scanner): thin rich-black Shadow-DOM content.js and C11 scan --deep multi-surface audit",
+    "last_commit_sha": "f69e0f2271a43b980c63785fa30d60af9e3a3fe3",
+    "last_commit_message": "chore: remove .gitattributes linguist overrides for genuine C-majority stats",
     "last_commit_author": "R-Jena",
-    "last_updated_utc": "2026-12-09T07:59:08Z",
+    "last_updated_utc": "2026-12-09T08:02:05Z",
     "build_status": "verified",
     "system_architecture": {
       "core_engine": "C11 (WebAssembly)",

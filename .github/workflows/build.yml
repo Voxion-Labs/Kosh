@@ -33,6 +33,7 @@ jobs:
       run: |
         grep -q "_shell_eval" public/kosh.js
         grep -q "_kosh_alloc" public/kosh.js
+        grep -q "_malloc" public/kosh.js
         grep -q "_ingest_chunk" public/kosh.js
 
     - name: Setup Go

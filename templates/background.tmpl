@@ -39,7 +39,9 @@ async function ensureKoshWasm() {
         if (!resp.ok) {
             throw new Error(`Failed to fetch public/kosh.wasm (HTTP ${resp.status})`);
         }
-        globalThis.Module.wasm = await resp.arrayBuffer();
+        const buf = await resp.arrayBuffer();
+        globalThis.Module.wasmBinary = new Uint8Array(buf);
+        globalThis.Module.locateFile = (p) => ext.runtime.getURL('public/' + p);
         await loadGlueScript(jsUrl);
 
         const deadline = Date.now() + 15000;

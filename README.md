@@ -1,216 +1,132 @@
-<p align="center">
-  <a href="https://voxion-kosh.onrender.com/">
-    <img src="public/logo.png" alt="Kosh Logo" width="130" />
-  </a>
-</p>
-<h1 align="center"><a href="https://voxion-kosh.onrender.com/">Kosh</a></h1>
-<p align="center">
-  A high-performance C-dominant security analysis, data crunching, and WebAssembly execution workstation operating directly in the browser and as a toggleable Manifest V3 overlay extension.
-</p>
+# Kosh
+
+Browser-based C11 WebAssembly workstation and Manifest V3 extension overlay for client-side log filtering, secret scanning, binary inspection, stream-to-SQL normalization, and HTML/CSV extraction.
+
+Live instance: [https://voxion-kosh.onrender.com/](https://voxion-kosh.onrender.com/)
 
 ---
 
 ## Overview
 
-Kosh is a dual-surface systems and security environment engineered with a **strictly C-dominant architecture**. Rather than running heavy business logic in JavaScript, Kosh treats JavaScript exclusively as a "dumb pipe" for raw I/O and display rendering. All computation, pointer-based token parsing, cryptographic hashing, and tabular transformations execute inside pure C11 compiled to WebAssembly (WASM).
+Kosh keeps application logic in standard C11 compiled to WebAssembly (`kosh.wasm`) and runs JavaScript strictly as a thin I/O bridge between the DOM, `File.slice()`, `sqlite3.wasm`, and WASM linear memory. A Go standard library server serves static assets with gzip compression, provides a `/ping` healthcheck, and proxies cross-origin URLs through `/proxy?url=`.
 
-Kosh deploys both as a standalone web application served by a lightweight Go backend and as an injectable Manifest V3 browser extension overlay for Chromium and Firefox.
-
-```mermaid
-flowchart TD
-    subgraph Client ["Client Presentation & Browser Surface"]
-        direction TB
-        Browser["Web Browser (public/index.html)"]
-        ExtOverlay["Manifest V3 Extension Overlay (content.js)"]
-        TermUI["Vanilla JS Terminal UI (public/app.js)"]
-        Browser --> TermUI
-        ExtOverlay --> TermUI
-    end
-
-    subgraph GoBackend ["Go Backend Server (main.go :8080 / Render)"]
-        direction TB
-        GoStatic["Static File Server (public/)"]
-        GoPing["/ping Healthcheck"]
-        GoProxy["/proxy?url= CORS Bypass Scraper"]
-    end
-
-    subgraph WasmLayer ["WebAssembly Execution Core"]
-        direction TB
-        Scanner["Zero-Trust Scanner (scanner.c)<br/>Sliding Window + Shannon Entropy"]
-        StreamChunk["Stream Processor (stream.c)<br/>5MB Bounded Chunking + FNV-1a"]
-        HTMLParser["DOM Parser (html_parser.c)<br/>Pointer Tag Extraction & Table CSV"]
-        Crypto["Crypto Engine (crypto.c)<br/>SHA-256 & RFC 4648 Base64"]
-        LogFilter["Log Filter (filter.c)<br/>Newline-Isolated Pointer Scan"]
-        Validator["JSON Validator (validator.c)<br/>Single-Pass AST-Free Parser"]
-        SqliteCore["Isolated SQLite-WASM (sqlite3.wasm)<br/>Transient :memory: Database"]
-    end
-
-    TermUI -->|"Pointer Memory Handoff (HEAPU8)"| Scanner
-    TermUI -->|"Pointer Memory Handoff (HEAPU8)"| StreamChunk
-    TermUI -->|"Pointer Memory Handoff (HEAPU8)"| HTMLParser
-    TermUI -->|"Pointer Memory Handoff (HEAPU8)"| Crypto
-    TermUI -->|"Pointer Memory Handoff (HEAPU8)"| LogFilter
-    TermUI -->|"Pointer Memory Handoff (HEAPU8)"| Validator
-    TermUI -->|"Client-Side SQL Query"| SqliteCore
-    TermUI -->|"Proxy Scraping Request"| GoProxy
-    TermUI -->|"HTMX Healthcheck (30s)"| GoPing
-    GoStatic -->|"Serves Static WASM & UI"| Browser
+```
++-------------------------------------------------------------------------+
+| Client Surfaces                                                         |
+|   [Web Terminal UI: public/index.html + public/app.js]                  |
+|   [MV3 Shadow-DOM Overlay: content.js] -- runtime msg --> [background.js]
++------------------------------------+------------------------------------+
+                                     |
+         +---------------------------+---------------------------+
+         |                           |                           |
+         v                           v                           v
++------------------+     +-----------------------+     +------------------+
+| Go HTTP Server   |     | C11 Core (kosh.wasm)  |     | SQLite-WASM      |
+|   /ping          |     |   shell_eval          |     |   sqlite3.wasm   |
+|   /proxy?url=    |     |   scanner (Trie+Ent)  |     |   :memory: DB    |
+|   gzip + static  |     |   ingest (CSV/JSONL/  |     +------------------+
++------------------+     |     Nginx/HAR -> SQL) |               ^
+                         |   xray (magic/hex/    |               |
+                         |     strings/entropy)  |---------------+
+                         |   stream (5MB+FNV-1a) |   emitted SQL DDL/DML
+                         |   filter (BMH O(N))   |
+                         |   html_parser / b64 / |
+                         |   sha256 / validator  |
+                         +-----------------------+
 ```
 
 ---
 
-## Problems Kosh Solves
+## Core Capabilities
 
-### 1. Client-Side Credential Exposure & Leaked Secrets
-Modern single-page applications and web APIs frequently leak sensitive API tokens, cloud keys, and private credentials directly into DOM trees, script bundles, or configuration payloads. Traditional security scanners require uploading proprietary source code or logs to third-party SaaS servers, introducing compliance violations and privacy risks. Kosh performs **zero-trust secret scanning 100% client-side** using pure C pointer arithmetic and Shannon entropy calculation without transmitting a single byte to external servers.
+### 1. C11 Pipeline Shell (`shell_eval.c`)
+Quote-aware pipeline engine supporting multi-stage `cmd1 | cmd2 | cmd3` execution across both native CLI and browser WASM:
+- `extract <tag>`, `extract-tables`, `nuke-ads`: pointer-based HTML tag and RFC 4180 table extraction (`html_parser.c`).
+- `table`: formats CSV input into aligned ASCII tables (`format_csv_table`).
+- `filter <keyword>`: Boyer-Moore-Horspool `O(N)` newline-isolated log filtering (`filter.c`).
+- `b64 [-e|-d]`, `hash`, `check`: RFC 4648 Base64, FIPS 180-4 SHA-256 (`crypto.c`), and single-pass JSON validation (`validator.c`).
+- `wipe` / `zeroize`: clears stream state and transient scratch buffers via `secure_zero`.
 
-### 2. Browser Memory Exhaustion on Massive Files
-Uploading or parsing multi-hundred-megabyte or gigabyte-scale datasets in the browser normally causes out-of-memory tab crashes due to monolithic JavaScript string and ArrayBuffer buffering. Kosh enforces a **bounded 5MB slice streaming pipeline** with the browser's `File.slice()` API. Each 5MB chunk is transferred to WASM linear memory, processed by a pure C engine, and immediately freed via `Module._free()`, maintaining a strictly flat $\le 5\text{MB}$ RAM footprint regardless of file size.
+### 2. Secret & Entropy Scanner (`scanner.c`)
+Scans raw text, fetched pages, or live browser surfaces with a Prefix Trie for known token formats (`AKIA`/`ASIA`, `sk_live_`/`rk_live_`, `ghp_`/`github_pat_`, `glpat-`, `xoxb-`/`xoxp-`, `AIza`, PEM private key headers) combined with an `O(L)` sliding-window Shannon entropy check:
 
-### 3. Infrastructure Friction for Tabular Data Analysis
-Querying CSV files with SQL typically requires spinning up database servers (PostgreSQL/MySQL), setting up Docker containers, or uploading data to third-party cloud spreadsheet services. Kosh provides an **ephemeral in-memory CSV-to-SQL cruncher** powered by a standalone `sqlite3.wasm` drop-in. It provisions a `:memory:` database inside WebAssembly that executes standard SQL queries client-side and vanishes completely the moment the browser tab is closed.
-
-### 4. Webpage Scraping and DOM Clutter
-Web pages are laden with ad tracking scripts and complex nested structures. Kosh combines a server-side Go CORS-bypass proxy with pure C pointer parsing to scrape any URL, isolate tables into RFC 4180 CSV files, and filter ad blocks without overhead from heavy JavaScript DOM parsers.
-
----
-
-## Key Use Cases
-
-- **Client-Side Security Auditing:** Scan live web pages, codebase snippets, or API responses for exposed credentials (`AKIA` for AWS, `sk_live_` for Stripe, `ghp_` for GitHub, Slack tokens, private keys, and high-entropy strings).
-- **Ephemeral & Private Data Crunching:** Query sensitive internal, financial, or medical CSV files with standard SQL (`SELECT`, `JOIN`, `GROUP BY`, `WHERE`) with zero disk footprint and zero server telemetry.
-- **Massive Dataset Ingestion:** Stream multi-gigabyte log dumps and binary files through WebAssembly with real-time UI progress indicators and flat RAM usage.
-- **In-Browser Web Scraping:** Scrape external sites through the Go CORS proxy and pipe raw HTML directly into the C filter or secret scanner (`fetch <url> | filter <kw>` or `fetch <url> | scan`).
-- **DevTools Browser Overlay:** Toggle Kosh on any active webpage via the Manifest V3 browser extension to audit DOM nodes, extract tables into downloadable CSVs, and purge tracking scripts.
-
----
-
-## Architecture & Core Concepts
-
-### 1. C-Dominant Architecture ("JS as a Dumb Pipe")
-The JavaScript layer (`public/app.js`, `content.js`) is strictly isolated to user interface events, terminal rendering, and pointer passing. All computational logic is written in standard C11 and compiled to WebAssembly:
-- Text filtering, tag extraction, and credential matching operate directly on byte pointers (`const char *p`).
-- No external regex engines are used; all pattern matching is performed using state-machine pointer arithmetic and Shannon entropy.
-- When results are computed, the C engine returns an allocated memory address (`char*`) that JavaScript reads via `Module.UTF8ToString(ptr)` before deallocating with `Module._free(ptr)`.
-
-### 2. Zero-Trust Secret Scanner (Sliding Window & Shannon Entropy)
-The scanner (`src/scanner.c`) analyzes character streams through a multi-tier sliding window:
-
-```mermaid
-flowchart LR
-    Input["Input Text / Live DOM (outerHTML)"] --> PointerTraverse["Pointer Traversal & Delimiter Stepping"]
-    
-    PointerTraverse --> PrefixCheck{"Prefix Match?<br/>(AKIA, sk_live_, ghp_, glpat-, xoxb-, AIza, Private Key)"}
-    PrefixCheck -- Yes --> FlagCritical["Flag Known Credential<br/>Severity: CRITICAL / HIGH"]
-    
-    PrefixCheck -- No --> TokenLen{"Token Length<br/>16 <= L <= 128?"}
-    TokenLen -- Yes --> ContextCheck{"Sensitive Keyword in Lookback Window?<br/>(secret, key, token, auth, etc.)"}
-    
-    ContextCheck -- Yes --> EntropyKey{"Shannon Entropy<br/>H >= 3.6 bits/char?"}
-    EntropyKey -- Yes --> FlagContext["Flag High-Entropy Secret<br/>(Keyword Associated)"]
-    
-    ContextCheck -- No --> EntropyHigh{"High Randomness & Mixed Classes?<br/>L >= 24 and H >= 4.2 bits/char?"}
-    EntropyHigh -- Yes --> FlagRandom["Flag High-Entropy Token<br/>(High Randomness)"]
-    
-    FlagCritical --> FormatReport["Format Structured Vulnerability Report"]
-    FlagContext --> FormatReport
-    FlagRandom --> FormatReport
-    
-    FormatReport --> RenderRed["Render Findings in Terminal UI (Red Text #ef4444)"]
+```
+Input bytes --+--> Prefix Trie match? -- Yes --> Flag credential (CRITICAL/HIGH)
+              |
+              +--> No --> Length 16..128? -- Yes --> Keyword lookback / mixed classes
+                                                      & Shannon H >= 3.6..4.2 --> Flag
 ```
 
-Shannon entropy is evaluated across candidate tokens without third-party math libraries:
-$$H = -\sum_{i=0}^{255} P(c_i) \log_2 P(c_i)$$
-Tokens with high character diversity preceded by sensitive assignment keywords (`secret=`, `key=`, `token=`, `auth=`) or possessing high entropy ($H \ge 4.2$) across mixed character sets are flagged as vulnerabilities and printed directly in **red text** (`#ef4444`) in the terminal UI.
+`scan --deep` audits four surfaces collected from the active page (`DOM`, `HYDRATION` JSON, `localStorage`/`sessionStorage`, and same-origin `<script src>` bundles) inside C11 `scan_deep_bundle`.
 
-### 3. Bounded 5MB Stream Chunking Pipeline
-For massive file uploads, Kosh slices files into strictly 5MB segments:
+### 3. Bounded 5MB Streaming & Stream-to-SQL (`stream.c`, `ingest.c`)
+Large files are read using `File.slice()` in chunks of at most 5 MB, copied into WASM linear memory, processed in C, and freed after each chunk:
 
-```mermaid
-sequenceDiagram
-    autonumber
-    actor User
-    participant Browser as Browser Client (app.js)
-    participant WASM as WASM Heap (HEAPU8)
-    participant StreamC as Pure C11 (stream.c)
-
-    User->>Browser: Selects Massive File (e.g. 1GB log / binary)
-    Browser->>StreamC: stream_reset()
-    loop For each 5MB Slice
-        Browser->>Browser: slice = File.slice(offset, offset + 5MB)
-        Browser->>WASM: ptr = Module._malloc(sliceSize)
-        Browser->>WASM: HEAPU8.set(sliceBytes, ptr)
-        Browser->>StreamC: process_chunk(ptr, sliceSize)
-        StreamC-->>Browser: Return 0 (Updated line counts & FNV-1a)
-        Browser->>WASM: Module._free(ptr) [Immediate Deallocation]
-        Browser->>User: Render Terminal Progress Indicator (%)
-    end
-    Browser->>User: Print Complete (Total Bytes, Duration, Checksum, Flat RAM)
+```
+File.slice(offset, <=5MB)
+  --> alloc in WASM heap
+  --> process_chunk()  [updates byte count, line count, FNV-1a checksum]
+  --> ingest_chunk()   [auto-detects CSV / JSONL / Nginx CLF / HAR, emits SQL]
+  --> free slice ptr
+  --> sqlite3.wasm :memory: exec(SQL)
 ```
 
-At any point during processing, the active WebAssembly heap footprint is bounded by the size of a single slice ($\le 5\text{MB}$), preventing browser memory ballooning.
+The telemetry strip in the web UI tracks chunk ticks, active slice heap usage (`<= 5.00 MB` ceiling), throughput (`MB/s`), and running FNV-1a checksum.
 
-### 4. Transient In-Memory SQLite-WASM Engine
-The SQL engine utilizes a precompiled, zero-dependency `sqlite3.wasm` drop-in served directly from `public/`:
-- Ingested CSV files are parsed client-side compliant with RFC 4180.
-- Column types are inferred (`INTEGER`, `REAL`, `TEXT`) and loaded into an isolated `:memory:` database instance (`new sqlite.oo1.DB(':memory:', 'c')`).
-- Queries execute completely in-memory with zero disk persistence and zero host server connections.
-- The entire database instance and all associated temporary tables vanish completely when the tab or window closes.
+### 4. Binary X-Ray Inspection (`xray.c`)
+Inspects raw bytes (or the leading `<= 5MB` slice of a selected file) directly in C:
+- `magic`: file signature lookup (ELF, PE, Mach-O, WASM, ZIP, GZIP, PNG, PDF, SQLite, etc.).
+- `hexdump`: 16-byte aligned hex and ASCII view.
+- `strings`: finite-state ASCII string extractor.
+- `entropy-map` / `entropy`: block-wise byte Shannon entropy profile.
 
----
-
-## Detailed Technical Documentation & Commands
-
-To keep this document focused on system architecture and capabilities, detailed specifications and CLI usage instructions are maintained in dedicated reference documents accessible from any device or browser:
-
-- [**Commands Reference (`demo/commands.md`)**](demo/commands.md): Complete index of all native CLI commands, WebAssembly terminal commands (`scan`, `query`, `upload`, `extract-tables`, `nuke-ads`, `filter`, `b64`, `hash`, `check`), argument syntax, and execution flows.
-- [**Architecture Deep Dive (`demo/architecture.md`)**](demo/architecture.md): Full technical breakdown of memory models, Emscripten linear memory handoff layouts, native POSIX multithreaded scheduler specifications, and process state machines.
+### 5. Manifest V3 Extension (`manifest.json`, `background.js`, `content.js`)
+- `background.js` loads and executes `public/kosh.wasm` inside the extension origin under `script-src 'self' 'wasm-unsafe-eval'`, avoiding host-page CSP restrictions.
+- `content.js` renders an isolated Shadow-DOM terminal overlay (`Alt+Shift+T`) and forwards commands to `background.js`.
 
 ---
 
-## Deployment & Build
+## Build & Run
 
-Kosh is live at [**voxion-kosh.onrender.com**](https://voxion-kosh.onrender.com/). It runs as a stateless Docker container defined in [`Dockerfile`](Dockerfile) and orchestrated via [`render.yaml`](render.yaml).
+### Prerequisites
+- C11 compiler (`gcc`) and `make`
+- Go 1.22+
+- Emscripten (`emcc`) for WebAssembly builds
 
-### Build Directives
+### Commands
 
-#### 1. Compile Native POSIX Binary
 ```bash
+# Compile native POSIX CLI binary (includes pthread scheduler/logger)
 make
-```
-Compiles the `kosh` native executable for process lifecycle management and POSIX thread scheduling.
 
-#### 2. Run Test Suites
-```bash
-# Run native C test binaries
+# Run C unit tests
 make test
 
-# Run Go server unit tests
-go test -v ./...
-```
-
-#### 3. Compile WebAssembly Modules
-```bash
+# Compile C11 modules to public/kosh.js and public/kosh.wasm
 make build-wasm
-```
-Compiles all C sources in `src/` via Emscripten (`emcc`) into `public/kosh.js` and `public/kosh.wasm`.
 
-#### 4. Run Web Application
-```bash
+# Run Go server tests
+go test -v ./...
+
+# Compile Go templates and extension scripts into public/, content.js, background.js
+go run build.go
+
+# Build WASM and start the Go server on :8080
 make run
-# Starts Go backend server on http://localhost:8080
 ```
+
+### Docker
+[`Dockerfile`](Dockerfile) runs a three-stage build (`emscripten/emsdk` -> `golang:alpine` -> `alpine:latest`) for stateless deployment via [`render.yaml`](render.yaml).
+
+---
+
+## Additional References
+- [Command Reference](demo/commands.md)
+- [Architecture Notes](demo/architecture.md)
+- [Contributing](CONTRIBUTING.md)
 
 ---
 
 ## License
 
-Kosh is licensed under the custom [**Voxion Labs Proprietary Research License (VL-PRL)**](LICENSE) (Local Repository Annex, governed by the supreme **VL-MPL**). See the full terms, operational parameters, and grant of access in the [LICENSE](LICENSE) file.
-
----
-<div align="center">
-  (c) 2026 Voxion Labs & Rudranarayan Jena
-</div>
-<p align="center">
-  Zero-Backend &bull; WebAssembly &bull; C11 &bull; SQLite-WASM &bull; Zero-Trust Security
-</p>
+Licensed under the Voxion Labs Proprietary Research License (`VL-PRL`) Local Repository Annex and the overarching `VL-MPL`. See [`LICENSE`](LICENSE) for full terms.

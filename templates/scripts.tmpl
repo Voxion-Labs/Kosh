@@ -2,7 +2,7 @@
     <!-- Local SQLite-WASM Drop-In (Zero-CDN) -->
     <script src="sqlite3.js"></script>
 
-    <!-- Kosh C11 WebAssembly Core (MINIMAL_RUNTIME=1 Bootstrap) -->
+    <!-- Kosh C11 WebAssembly Core -->
     <script>
     var Module = window.Module || {};
     fetch('kosh.wasm?v={{.Version}}')
@@ -11,7 +11,8 @@
             return r.arrayBuffer();
         })
         .then(function(buf) {
-            Module.wasm = buf;
+            Module.wasmBinary = new Uint8Array(buf);
+            Module.locateFile = function(p) { return p; };
             var s = document.createElement('script');
             s.src = 'kosh.js?v={{.Version}}';
             document.body.appendChild(s);

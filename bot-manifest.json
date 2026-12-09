@@ -15,10 +15,10 @@
     ]
   },
   "ledger": {
-    "last_commit_sha": "fdebdfa34fa4a637beff58c258c199a420066308",
-    "last_commit_message": "feat(wasm,ui): wire kosh.wasm minimal runtime, purge JS fallbacks, deduplicate Go partials, and bind 5MB ingest/xray dumb-pipe",
+    "last_commit_sha": "184a2503b2458f0c2492e2036b9e819ca51de879",
+    "last_commit_message": "feat(ext): add MV3 wasm-unsafe-eval CSP and extension-origin kosh.wasm worker in background.js",
     "last_commit_author": "R-Jena",
-    "last_updated_utc": "2026-12-08T06:35:43Z",
+    "last_updated_utc": "2026-12-09T07:54:44Z",
     "build_status": "verified",
     "system_architecture": {
       "core_engine": "C11 (WebAssembly)",

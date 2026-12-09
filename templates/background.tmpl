@@ -42,7 +42,7 @@ async function ensureKoshWasm() {
         globalThis.Module.wasm = await resp.arrayBuffer();
         await loadGlueScript(jsUrl);
 
-        const deadline = Date.now() + 6000;
+        const deadline = Date.now() + 15000;
         while (Date.now() < deadline) {
             if (isWasmReady()) return true;
             await new Promise((r) => setTimeout(r, 20));
@@ -120,8 +120,8 @@ if (ext.runtime && ext.runtime.onMessage) {
                     const output = wasmReadAndFree(Module._xray_inspect(bufPtr, u8.length, modePtr));
                     return { ok: true, output };
                 } finally {
-                    if (bufPtr) Module._free(bufPtr);
-                    if (modePtr) Module._free(modePtr);
+                    if (bufPtr) wasmFree(bufPtr);
+                    if (modePtr) wasmFree(modePtr);
                 }
             }
             return { ok: false, error: 'Unsupported action' };

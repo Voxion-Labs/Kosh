@@ -247,3 +247,13 @@ uint8_t* process_data(uint8_t *data, int size) {
     (void)size;
     return data;
 }
+
+EMSCRIPTEN_KEEPALIVE
+void* kosh_alloc(size_t size) {
+    return malloc(size > 0 ? size : 1);
+}
+
+EMSCRIPTEN_KEEPALIVE
+void kosh_free(void *ptr) {
+    free(ptr);
+}

@@ -189,4 +189,16 @@ void utils_format_time(char *buffer, size_t size);
 EMSCRIPTEN_KEEPALIVE
 uint8_t* process_data(uint8_t *data, int size);
 
+/**
+ * @brief Allocates `size` bytes inside WASM linear memory for JS-to-C handoff.
+ */
+EMSCRIPTEN_KEEPALIVE
+void* kosh_alloc(size_t size);
+
+/**
+ * @brief Frees a pointer previously allocated via kosh_alloc or C malloc.
+ */
+EMSCRIPTEN_KEEPALIVE
+void kosh_free(void *ptr);
+
 #endif // UTILS_H

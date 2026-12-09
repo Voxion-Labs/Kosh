@@ -55,7 +55,7 @@ flowchart TD
     TermUI -->|"Pointer Memory Handoff (HEAPU8)"| CModules
     TermUI -->|"CSV Ingestion & SQL Query"| SqliteWasm
     TermUI -->|"HTTP Fetch & Pipe"| GoProxy
-    TermUI -->|"Health Check (HTMX 30s)"| GoPing
+    TermUI -->|"Health Check (Local /ping 30s)"| GoPing
     GoStatic -->|"Serves WASM & UI Assets"| Browser
 ```
 

@@ -1,6 +1,6 @@
 <p align="center">
   <a href="https://voxion-kosh.onrender.com/">
-    <img src="demo/logo.png" alt="Kosh Logo" width="130" />
+    <img src="public/logo.png" alt="Kosh Logo" width="130" />
   </a>
 </p>
 <h1 align="center"><a href="https://voxion-kosh.onrender.com/">Kosh</a></h1>

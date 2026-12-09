@@ -77,6 +77,7 @@ function createTerminalUI(cfg) {
     const getActiveLine = cfg.getActiveLine;
     const getActiveInput = cfg.getActiveInput;
     const getHiddenInput = cfg.getHiddenInput;
+    const getSelectionText = cfg.getSelectionText || (() => (typeof window !== 'undefined' && window.getSelection ? window.getSelection().toString() : ''));
     const promptHtml = cfg.promptHtml || '<span class="prompt">kosh &gt;</span>';
     const onExecute = cfg.onExecute;
 
@@ -85,6 +86,7 @@ function createTerminalUI(cfg) {
     let historyIndex = -1;
     let lastPasteTime = 0;
     let lastPastedText = '';
+    let nativePasteSeq = 0;
 
     function scrollToBottom() {
         const win = getWindow();
@@ -183,7 +185,31 @@ function createTerminalUI(cfg) {
 
     function focusInput() {
         const hiddenInput = getHiddenInput();
-        if (hiddenInput && typeof hiddenInput.focus === 'function') hiddenInput.focus();
+        if (hiddenInput && typeof hiddenInput.focus === 'function') {
+            try { hiddenInput.focus({ preventScroll: true }); } catch (_) { hiddenInput.focus(); }
+        }
+    }
+
+    function markNativePaste() {
+        nativePasteSeq++;
+    }
+
+    function handleHiddenInput() {
+        const hiddenInput = getHiddenInput();
+        if (!hiddenInput || !hiddenInput.value) return;
+        const val = hiddenInput.value;
+        hiddenInput.value = '';
+        handlePasteText(val);
+    }
+
+    function triggerShortcutPaste() {
+        focusInput();
+        const seqBefore = nativePasteSeq;
+        setTimeout(() => {
+            if (nativePasteSeq === seqBefore) {
+                pasteFromClipboard();
+            }
+        }, 40);
     }
 
     function handleKeydown(e) {
@@ -193,18 +219,26 @@ function createTerminalUI(cfg) {
                 e.preventDefault();
                 termClear();
             } else if (key === 'c') {
+                const sel = getSelectionText();
+                if (sel) {
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                        navigator.clipboard.writeText(sel).catch(() => {});
+                    }
+                    return;
+                }
                 e.preventDefault();
                 termPrint('^C', 'dim');
                 currentBuffer = '';
                 updateInputDisplay();
             } else if (key === 'v') {
-                pasteFromClipboard();
+                // Do not preventDefault so permission-free native 'paste' fires on focused hiddenInput;
+                // if browser blocks/skips native paste, fallback reads Async Clipboard API 40ms later.
+                triggerShortcutPaste();
             }
             return;
         }
         if (e.shiftKey && (e.key === 'Insert' || e.code === 'Insert')) {
-            e.preventDefault();
-            pasteFromClipboard();
+            triggerShortcutPaste();
             return;
         }
         if (e.altKey) return;
@@ -249,6 +283,8 @@ function createTerminalUI(cfg) {
         updateInputDisplay,
         scrollToBottom,
         focusInput,
+        markNativePaste,
+        handleHiddenInput,
         handlePasteText,
         pasteFromClipboard,
         handleKeydown
@@ -263,18 +299,29 @@ function getHeapU8() {
     return null;
 }
 
+function wasmAlloc(size) {
+    const fn = (typeof Module !== 'undefined') && (Module._malloc || Module._kosh_alloc);
+    return fn ? fn(size) : 0;
+}
+
+function wasmFree(ptr) {
+    if (!ptr || typeof Module === 'undefined') return;
+    const fn = Module._free || Module._kosh_free;
+    if (fn) fn(ptr);
+}
+
 function isWasmReady() {
     return typeof Module !== 'undefined' &&
         typeof Module._shell_eval === 'function' &&
-        typeof Module._malloc === 'function' &&
-        typeof Module._free === 'function' &&
+        Boolean(Module._malloc || Module._kosh_alloc) &&
+        Boolean(Module._free || Module._kosh_free) &&
         Boolean(getHeapU8());
 }
 
 function wasmAllocBytes(uint8Array, nullTerminate = false) {
     const extra = nullTerminate ? 1 : 0;
-    const ptr = Module._malloc(uint8Array.length + extra);
-    if (!ptr) throw new Error(`WASM _malloc(${uint8Array.length + extra}) failed`);
+    const ptr = wasmAlloc(uint8Array.length + extra);
+    if (!ptr) throw new Error(`WASM alloc(${uint8Array.length + extra}) failed`);
     const heap = getHeapU8();
     heap.set(uint8Array, ptr);
     if (nullTerminate) heap[ptr + uint8Array.length] = 0;
@@ -300,7 +347,7 @@ function wasmReadAndFree(ptr) {
     try {
         return wasmReadCStr(ptr);
     } finally {
-        Module._free(ptr);
+        wasmFree(ptr);
     }
 }
 
@@ -311,8 +358,8 @@ function callShellEval(cmd, stdinText = '') {
         const outPtr = Module._shell_eval(cmdPtr, stdinPtr);
         return wasmReadAndFree(outPtr);
     } finally {
-        Module._free(cmdPtr);
-        Module._free(stdinPtr);
+        wasmFree(cmdPtr);
+        wasmFree(stdinPtr);
     }
 }
 {{end}}

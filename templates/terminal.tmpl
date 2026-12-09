@@ -17,7 +17,7 @@ let activeSqliteDb = null;
 {{template "wasm_bridge_js" .}}
 {{template "deep_audit_js" .}}
 
-async function waitForWasmReady(timeoutMs = 6000) {
+async function waitForWasmReady(timeoutMs = 15000) {
     if (isWasmReady()) return true;
     const start = Date.now();
     while (Date.now() - start < timeoutMs) {
@@ -163,7 +163,7 @@ function formatRowsWithC(columns, rows) {
     try {
         return wasmReadAndFree(Module._format_csv_table(csvPtr));
     } finally {
-        Module._free(csvPtr);
+        wasmFree(csvPtr);
     }
 }
 
@@ -183,8 +183,8 @@ async function streamFileInChunks(file, opts = {}) {
         try {
             Module._ingest_reset(tblPtr, fmtPtr);
         } finally {
-            Module._free(tblPtr);
-            Module._free(fmtPtr);
+            wasmFree(tblPtr);
+            wasmFree(fmtPtr);
         }
     }
 
@@ -228,7 +228,7 @@ async function streamFileInChunks(file, opts = {}) {
             });
             await new Promise((r) => setTimeout(r, 0));
         } finally {
-            if (ptr) Module._free(ptr);
+            if (ptr) wasmFree(ptr);
         }
         offset = nextOffset;
     }
@@ -268,8 +268,8 @@ async function xrayFile(file, mode = 'all') {
         ui.termPrint(`--- X-Ray [${mode}] '${file.name}' (${formatBytes(len)} slice) ---`, 'highlight');
         ui.termPrint(report || '(no output)');
     } finally {
-        if (bufPtr) Module._free(bufPtr);
-        if (modePtr) Module._free(modePtr);
+        if (bufPtr) wasmFree(bufPtr);
+        if (modePtr) wasmFree(modePtr);
         updateTelemetryHUD({ chunk: 1, totalChunks: 1, sliceBytes: 0, bytesProcessed: len, elapsedMs: Math.max(1, performance.now() - startTime), checksum: Module._stream_get_checksum() >>> 0 });
     }
 }
@@ -289,12 +289,12 @@ async function filterFileInChunks(file, keyword) {
                 const matched = wasmReadAndFree(Module._filter_logs(slicePtr, kwPtr));
                 if (matched) outChunks.push(matched);
             } finally {
-                if (slicePtr) Module._free(slicePtr);
+                if (slicePtr) wasmFree(slicePtr);
             }
             offset = nextOffset;
         }
     } finally {
-        Module._free(kwPtr);
+        wasmFree(kwPtr);
     }
     const combined = outChunks.join('');
     const lines = combined ? combined.split('\n').filter(Boolean) : [];
@@ -494,11 +494,18 @@ const ui = createTerminalUI({
 
 document.addEventListener('keydown', ui.handleKeydown);
 
+const hiddenInputEl = document.getElementById('hidden-input');
+if (hiddenInputEl) {
+    hiddenInputEl.addEventListener('input', ui.handleHiddenInput);
+}
+
 document.addEventListener('paste', (e) => {
     if (e.target && e.target.tagName === 'INPUT' && e.target.id !== 'hidden-input') return;
     e.preventDefault();
+    ui.markNativePaste();
     const text = (e.clipboardData && (e.clipboardData.getData('text/plain') || e.clipboardData.getData('text'))) || '';
     if (text) ui.handlePasteText(text);
+    else ui.pasteFromClipboard();
 });
 
 const termContainer = document.getElementById('terminal-container') || document;
@@ -527,7 +534,7 @@ window.addEventListener('DOMContentLoaded', () => {
     ui.updateInputDisplay();
     ui.focusInput();
     ui.termPrint('KOSH v{{.Version}} [C11 WebAssembly Workstation]');
-    ui.termPrint("Type 'help' for C11 pipeline commands, 'upload' to stream 5MB slices, or 'ingest' for SQLite-WASM.", 'dim');
+    ui.termPrint("Type 'help' for available commands, 'upload' to stream 5MB slices, or 'ingest' for SQLite-WASM.", 'dim');
     waitForWasmReady().then(() => {
         const footerStatus = document.getElementById('wasm-core-status');
         if (footerStatus) footerStatus.textContent = 'WASM Engine: C11 Core (Ready)';

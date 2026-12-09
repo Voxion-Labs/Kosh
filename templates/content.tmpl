@@ -164,7 +164,7 @@
             vertical-align: middle; margin-left: 1px; animation: kosh-blink 1s step-end infinite;
         }
         @keyframes kosh-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
-        #hidden-input { position: absolute; opacity: 0; left: -9999px; top: -9999px; pointer-events: none; }
+        #hidden-input { position: fixed; bottom: 0; right: 0; width: 1px; height: 1px; opacity: 0; border: 0; outline: 0; pointer-events: none; }
         .window-footer {
             display: flex; justify-content: space-between; align-items: center;
             height: 24px; background: rgba(20, 20, 24, 0.96);
@@ -231,6 +231,7 @@
         getActiveLine,
         getActiveInput,
         getHiddenInput,
+        getSelectionText: () => (shadowRoot.getSelection ? shadowRoot.getSelection().toString() : (window.getSelection ? window.getSelection().toString() : '')),
         onExecute: executeCommand
     });
 
@@ -362,12 +363,17 @@
     const handlePasteEvt = (e) => {
         e.stopPropagation();
         e.preventDefault();
-        const text = (e.clipboardData || window.clipboardData)?.getData('text');
+        ui.markNativePaste();
+        const text = (e.clipboardData || window.clipboardData)?.getData('text/plain') || (e.clipboardData || window.clipboardData)?.getData('text') || '';
         if (text) ui.handlePasteText(text);
+        else ui.pasteFromClipboard();
     };
     overlay.addEventListener('paste', handlePasteEvt);
     const hiddenInput = getHiddenInput();
-    if (hiddenInput) hiddenInput.addEventListener('paste', handlePasteEvt);
+    if (hiddenInput) {
+        hiddenInput.addEventListener('paste', handlePasteEvt);
+        hiddenInput.addEventListener('input', ui.handleHiddenInput);
+    }
 
     overlay.addEventListener('contextmenu', async (e) => {
         e.stopPropagation();

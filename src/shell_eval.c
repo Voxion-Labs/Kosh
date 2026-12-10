@@ -79,6 +79,32 @@ static bool parse_single_stage(const char *seg, size_t len, pipe_stage_t *out) {
         split++;
     }
 
+    // Strip optional leading "kosh" command prefix (e.g. "kosh scan --deep")
+    if (split == 4 &&
+        (v.ptr[0] == 'k' || v.ptr[0] == 'K') &&
+        (v.ptr[1] == 'o' || v.ptr[1] == 'O') &&
+        (v.ptr[2] == 's' || v.ptr[2] == 'S') &&
+        (v.ptr[3] == 'h' || v.ptr[3] == 'H')) {
+        strview_t rest = sv_trim(sv_from_parts(v.ptr + 4, v.len - 4));
+        if (rest.len == 0) {
+            out->cmd = dup_cstr("help");
+            out->arg = dup_cstr("");
+            if (!out->cmd || !out->arg) {
+                free(out->cmd);
+                free(out->arg);
+                out->cmd = NULL;
+                out->arg = NULL;
+                return false;
+            }
+            return true;
+        }
+        v = rest;
+        split = 0;
+        while (split < v.len && !isspace((unsigned char)v.ptr[split])) {
+            split++;
+        }
+    }
+
     out->cmd = (char*)malloc(split + 1);
     if (!out->cmd) return false;
     for (size_t i = 0; i < split; i++) {
@@ -171,22 +197,39 @@ static int split_pipeline(const char *cmdline, pipe_stage_t *stages, size_t max_
 
 static char* build_help_text(void) {
     return dup_cstr(
-        "KOSH Commands (Pure C11 / WASM Pipe Engine):\n"
-        "  help              - Display available commands\n"
-        "  extract <tag>     - Extract <tag> blocks from page/stdin HTML\n"
-        "  extract-tables    - Extract all <table> blocks into RFC 4180 CSV\n"
-        "  nuke-ads          - Extract ad/tracking <script> blocks via C parser\n"
-        "  filter <keyword>  - BMH O(N) newline-isolated filter over stdin/logs\n"
-        "  scan [--deep] [txt] - Zero-Trust Trie + entropy scanner (or multi-surface deep audit)\n"
-        "  b64 [-e|-d] [txt] - RFC 4648 Base64 encode/decode (supports pipe stdin)\n"
-        "  hash [text]       - FIPS 180-4 SHA-256 hex digest (supports pipe stdin)\n"
-        "  check [json]      - Single-pass AST-free JSON syntax validator\n"
-        "  table             - Format CSV stdin as aligned ASCII terminal table\n"
-        "  ingest [fmt]      - Normalize CSV/JSONL/Nginx/HAR stdin to SQLite DDL/DML\n"
-        "  magic | hexdump | strings | entropy-map - Binary X-Ray inspection\n"
-        "  wipe | zeroize    - Scrub stream state & transient scratch buffers\n"
-        "  ps | info | ping | echo [text]\n"
-        "Pipe syntax: cmd1 | cmd2 | cmd3  (e.g. extract script | scan)\n"
+        "Kosh Commands (all commands work with or without leading 'kosh'):\n"
+        "\n"
+        "Security & Inspection:\n"
+        "  kosh scan [text]          Scan input or active page DOM for exposed secrets\n"
+        "  kosh scan --deep          Audit DOM, hydration JSON, storage, and same-origin scripts\n"
+        "  kosh xray [mode]          Inspect binary/file (mode: all | magic | hexdump | strings | entropy)\n"
+        "  kosh magic [text]         Identify file format via magic-byte table\n"
+        "  kosh hexdump [text]       16-byte aligned hexadecimal + ASCII dump\n"
+        "  kosh strings [text]       Extract printable ASCII sequences via FSM\n"
+        "  kosh entropy-map [text]   Block-wise Shannon byte entropy profile\n"
+        "\n"
+        "Parsing, Filtering & Crypto:\n"
+        "  kosh extract <tag>        Extract <tag> blocks from HTML/stdin\n"
+        "  kosh extract-tables       Extract all <table> blocks into RFC 4180 CSV\n"
+        "  kosh nuke-ads             Extract ad/tracking <script> blocks\n"
+        "  kosh filter <keyword>     BMH O(N) newline-isolated log/line filter\n"
+        "  kosh table [csv]          Format CSV as aligned ASCII table\n"
+        "  kosh b64 [-e|-d] [text]   RFC 4648 Base64 encode or decode\n"
+        "  kosh hash [text]          FIPS 180-4 SHA-256 hex digest\n"
+        "  kosh check [json]         Single-pass JSON syntax validator\n"
+        "\n"
+        "Streaming, SQL & Pipeline:\n"
+        "  kosh ingest [fmt]         Normalize CSV/JSONL/Nginx/HAR to SQLite DDL/DML\n"
+        "  kosh wipe | kosh zeroize  Scrub stream metrics and scratch buffers\n"
+        "  kosh ps                   Display runtime process/engine table\n"
+        "  kosh info                 Display architecture and stream counters\n"
+        "  kosh ping                 Return 'pong'\n"
+        "  kosh echo [text]          Echo arguments or stdin\n"
+        "  kosh help                 Show this command reference\n"
+        "\n"
+        "Pipelines:\n"
+        "  kosh extract script | kosh scan\n"
+        "  kosh b64 -e hello | kosh hash\n"
     );
 }
 

@@ -68,6 +68,15 @@ int main(void) {
     assert(bad != NULL && strstr(bad, "syntax error") != NULL);
     free(bad);
 
+    // 8. Optional "kosh" command prefix across stages & bare "kosh" -> help
+    char *khelp = shell_eval("kosh", NULL);
+    assert(khelp != NULL && strstr(khelp, "kosh scan") != NULL && strstr(khelp, "kosh ingest") != NULL);
+    free(khelp);
+
+    char *kpipe = shell_eval("kosh b64 -e Kosh | kosh hash", NULL);
+    assert(kpipe != NULL && strlen(kpipe) == 64);
+    free(kpipe);
+
     printf("All test_shell checks passed successfully!\n");
     return 0;
 }

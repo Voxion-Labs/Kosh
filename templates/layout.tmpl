@@ -6,16 +6,15 @@
 
     <header>
         <div class="brand-group">
-            <span class="brand-mark">K</span>
-            <div class="brand">KOSH<span>v{{.Version}}</span></div>
-            <span class="brand-pill">C11 &bull; WASM</span>
+            <img src="logo.png" alt="Kosh" class="brand-logo" />
+            <span class="brand">Kosh</span>
+            <span class="brand-meta">v{{.Version}} &middot; C11 / WASM</span>
         </div>
 
-        <!-- Local /ping Polling Status Indicator: pings /ping on load and every 30s -->
         <div class="status-badge">
             <span class="status-dot"></span>
-            <span class="status-label">status</span>
-            <span id="ping-target">connecting...</span>
+            <span class="status-label">Status</span>
+            <span id="ping-target">connecting</span>
         </div>
     </header>
 
@@ -24,12 +23,7 @@
 
         <div id="terminal-container">
             <div class="terminal-header">
-                <div class="window-dots">
-                    <div class="window-dot dot-red"></div>
-                    <div class="window-dot dot-yellow"></div>
-                    <div class="window-dot dot-green"></div>
-                </div>
-                <span class="terminal-title">session: interactive (C11 / WASM)</span>
+                <span class="terminal-title">session &middot; wasm-c11</span>
                 <span class="terminal-tty">tty0</span>
             </div>
             <div id="terminal-window">
@@ -46,7 +40,7 @@
 
     <footer>
         <span id="wasm-core-status">WASM Engine: Loading C11 Core...</span>
-        <span>Zero-CDN &bull; Local Execution</span>
+        <span>Local Execution &middot; &le; 5MB Slice</span>
         <span>Port :{{.Port}}</span>
     </footer>
 

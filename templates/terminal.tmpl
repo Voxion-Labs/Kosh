@@ -371,45 +371,42 @@ async function handleFetchCommand(cmdStr) {
 }
 
 async function executeCommand(rawCmd) {
-    const trimmed = rawCmd.trim();
-    if (!trimmed) return;
+    const meta = parseKoshCommand(rawCmd);
+    if (!meta.trimmed) return;
 
     try {
-        if (/^https?:\/\//i.test(trimmed)) {
-            await handleFetchCommand('fetch ' + trimmed);
+        if (/^https?:\/\//i.test(meta.trimmed)) {
+            await handleFetchCommand('fetch ' + meta.trimmed);
             return;
         }
-        const lower = trimmed.toLowerCase();
-        if (lower === 'clear') {
+        const { trimmed, isPiped, action, args } = meta;
+
+        if (action === 'clear' && !isPiped) {
             ui.termClear();
             return;
         }
-        if (lower.startsWith('fetch ') || lower === 'fetch') {
-            await handleFetchCommand(trimmed);
+        if (action === 'fetch') {
+            const pipeIdx = trimmed.indexOf('|');
+            const fullFetchCmd = pipeIdx === -1 ? meta.stripped : meta.stripped + trimmed.slice(pipeIdx);
+            await handleFetchCommand(fullFetchCmd);
             return;
         }
 
-        const parts = trimmed.split(/\s+/);
-        const action = parts[0].toLowerCase();
-        const args = parts.slice(1);
-
-        if (action === 'upload' || action === 'stream') {
+        if ((action === 'upload' || action === 'stream') && !isPiped) {
             openHiddenFilePicker(async (file) => {
                 const isStructured = /\.(csv|jsonl|ndjson|log|har)$/i.test(file.name);
                 await streamFileInChunks(file, { ingest: isStructured, formatHint: 'auto' });
             });
             return;
         }
-        if (action === 'ingest' || action === 'stream-sql') {
-            if (!trimmed.includes('|')) {
-                const fmt = args[0] || 'auto';
-                openHiddenFilePicker(async (file) => {
-                    await streamFileInChunks(file, { ingest: true, formatHint: fmt });
-                }, '.csv,.jsonl,.ndjson,.log,.har,.txt');
-                return;
-            }
+        if ((action === 'ingest' || action === 'stream-sql') && !isPiped) {
+            const fmt = args[0] || 'auto';
+            openHiddenFilePicker(async (file) => {
+                await streamFileInChunks(file, { ingest: true, formatHint: fmt });
+            }, '.csv,.jsonl,.ndjson,.log,.har,.txt');
+            return;
         }
-        if ((action === 'xray' || action === 'magic' || action === 'hexdump' || action === 'strings' || action === 'entropy-map') && !trimmed.includes('|') && args.length <= 1) {
+        if ((action === 'xray' || action === 'magic' || action === 'hexdump' || action === 'strings' || action === 'entropy-map') && !isPiped && args.length <= 1) {
             const sub = action === 'xray' ? (args[0] || 'all') : action;
             if (action === 'xray' && ['all', 'magic', 'hexdump', 'strings', 'entropy'].includes(sub.toLowerCase())) {
                 openHiddenFilePicker(async (file) => xrayFile(file, sub.toLowerCase()));
@@ -420,25 +417,33 @@ async function executeCommand(rawCmd) {
                 return;
             }
         }
-        if (action === 'filter' && !trimmed.includes('|')) {
+        if (action === 'filter' && !isPiped) {
             if (!args.length) {
-                ui.termPrint('Usage: filter <keyword>', 'error');
+                ui.termPrint('Usage: kosh filter <keyword>', 'error');
                 return;
             }
             openHiddenFilePicker((file) => filterFileInChunks(file, args.join(' ')), '.txt,.log,.csv,text/*');
             return;
         }
+        if (action === 'table' && !isPiped && args.length === 0) {
+            await waitForWasmReady();
+            openHiddenFilePicker(async (file) => {
+                const csv = await file.text();
+                ui.termPrint(callShellEval('table', csv));
+            }, '.csv,.txt,text/csv');
+            return;
+        }
         if (action === 'query') {
             const sql = args.join(' ').trim();
             if (!sql) {
-                ui.termPrint('Usage: query <sql>', 'error');
+                ui.termPrint('Usage: kosh query <sql>', 'error');
                 return;
             }
             await executeSqlQuery(sql);
             return;
         }
 
-        if (action === 'scan' && args[0] === '--deep') {
+        if (action === 'scan' && args[0] === '--deep' && !isPiped) {
             await waitForWasmReady();
             ui.termPrint('Collecting live DOM, hydration JSON, storage, and same-origin <script src> bundles for C11 deep audit...', 'dim');
             const bundle = await collectDeepAuditBundle();
@@ -447,13 +452,23 @@ async function executeCommand(rawCmd) {
         }
 
         await waitForWasmReady();
-        const needsPageDom = !trimmed.includes('|') && ['extract', 'extract-tables', 'nuke-ads', 'scan'].includes(action) && args.length === 0;
+        const needsPageDom =
+            ['extract', 'extract-tables', 'nuke-ads', 'scan'].includes(action) &&
+            (action === 'extract' ? args.length <= 1 : args.length === 0);
         const stdinData = needsPageDom && document.documentElement ? document.documentElement.outerHTML : '';
         const out = callShellEval(trimmed, stdinData);
 
         if (action === 'help') {
             ui.termPrint(out);
-            ui.termPrint('UI File/Net Commands: upload | stream, ingest [fmt], xray [mode], filter <kw>, query <sql>, fetch <url> [| ...]', 'dim');
+            ui.termPrint(
+                'Browser I/O & SQLite-WASM Commands:\n' +
+                '  kosh upload | kosh stream  Stream local files in <= 5MB File.slice() blocks\n' +
+                '  kosh ingest [fmt]          Stream-to-SQLite normalizer (csv | jsonl | nginx | har)\n' +
+                '  kosh query <sql>           Execute SQL against in-memory SQLite-WASM\n' +
+                '  kosh fetch <url> [| cmd]   Fetch URL via /proxy and pipe into C11 commands\n' +
+                '  kosh clear                 Clear terminal output',
+                'dim'
+            );
             return;
         }
         if (action === 'wipe' || action === 'zeroize') {
@@ -465,11 +480,11 @@ async function executeCommand(rawCmd) {
             ui.termPrint(out, 'success');
             return;
         }
-        if (action === 'scan' || out.includes('[!] ZERO-TRUST SCANNER') || out.includes('[CLEAN] Zero-Trust Scanner')) {
+        if ((action === 'scan' && !isPiped) || out.includes('[!] ZERO-TRUST SCANNER') || out.includes('[CLEAN] Zero-Trust Scanner')) {
             ui.renderScanReport(out);
             return;
         }
-        if (action === 'extract-tables' && out && !out.startsWith('[')) {
+        if (action === 'extract-tables' && !isPiped && out && !out.startsWith('[')) {
             ui.termPrint(out);
             triggerDownload(out, 'extracted_tables.csv', 'text/csv;charset=utf-8;');
             ui.termPrint("Downloaded 'extracted_tables.csv'.", 'success');
@@ -533,8 +548,8 @@ document.addEventListener('click', () => {
 window.addEventListener('DOMContentLoaded', () => {
     ui.updateInputDisplay();
     ui.focusInput();
-    ui.termPrint('KOSH v{{.Version}} [C11 WebAssembly Workstation]');
-    ui.termPrint("Type 'help' for available commands, 'upload' to stream 5MB slices, or 'ingest' for SQLite-WASM.", 'dim');
+    ui.termPrint('Kosh v{{.Version}} (C11 / WebAssembly Workstation)');
+    ui.termPrint("Type 'kosh help' for all commands, 'kosh upload' for 5MB streaming, or 'kosh ingest' for SQLite-WASM.", 'dim');
     waitForWasmReady().then(() => {
         const footerStatus = document.getElementById('wasm-core-status');
         if (footerStatus) footerStatus.textContent = 'WASM Engine: C11 Core (Ready)';

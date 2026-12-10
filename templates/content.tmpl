@@ -55,19 +55,17 @@
     styleEl.textContent = `
         :host {
             all: initial;
-            --bg-canvas: #08080a;
-            --bg-surface: #0f0f11;
-            --bg-elevated: #141418;
-            --border-subtle: #1f1f23;
-            --border-strong: #2c2c33;
-            --text-primary: #f4f4f5;
+            --bg-canvas: #0b0b0d;
+            --bg-surface: #0e0e11;
+            --border-subtle: #1e1e24;
+            --border-strong: #2c2c35;
+            --text-primary: #e4e4e7;
             --text-secondary: #a1a1aa;
-            --text-muted: #52525b;
+            --text-muted: #71717a;
             --accent-green: #22c55e;
-            --accent-orange: #f97316;
             --accent-red: #ef4444;
-            --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            --font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            --font-mono: 'JetBrains Mono', 'SFMono-Regular', ui-monospace, Menlo, Monaco, Consolas, monospace;
             font-family: var(--font-sans);
             font-variant-numeric: tabular-nums;
         }
@@ -83,8 +81,8 @@
             max-height: 86vh;
             background: var(--bg-canvas);
             border: 1px solid var(--border-subtle);
-            border-radius: 6px;
-            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.03);
+            border-radius: 4px;
+            box-shadow: 0 16px 40px rgba(0, 0, 0, 0.75);
             display: flex;
             flex-direction: column;
             overflow: hidden;
@@ -100,41 +98,31 @@
             height: 100%;
             pointer-events: none;
             z-index: 0;
-            opacity: 0.7;
+            opacity: 0.5;
         }
         .window-header, #terminal-body, .window-footer { position: relative; z-index: 1; }
         .window-header {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            height: 34px;
-            background: rgba(20, 20, 24, 0.96);
+            height: 36px;
+            background: var(--bg-surface);
             border-bottom: 1px solid var(--border-subtle);
-            padding: 0 12px;
+            padding: 0 14px;
             user-select: none;
             cursor: grab;
         }
         .window-header:active { cursor: grabbing; }
-        .header-title-group { display: flex; align-items: center; gap: 9px; }
-        .header-dots { display: flex; gap: 6px; }
-        .dot { width: 8px; height: 8px; border-radius: 50%; cursor: pointer; border: 1px solid rgba(255,255,255,0.08); }
-        .dot-red { background: #dc2626; opacity: 0.8; }
-        .dot-yellow { background: #d97706; opacity: 0.8; }
-        .dot-green { background: #16a34a; opacity: 0.8; }
-        .brand-mark {
-            width: 18px; height: 18px; border-radius: 4px;
-            background: var(--bg-surface); border: 1px solid var(--border-subtle);
-            display: inline-flex; align-items: center; justify-content: center;
-            color: var(--accent-orange); font-family: var(--font-mono); font-size: 10px; font-weight: 700;
-        }
-        .header-title { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; color: var(--text-primary); text-transform: uppercase; }
-        .header-title span { color: var(--accent-green); font-weight: 500; letter-spacing: 0.03em; text-transform: none; margin-left: 6px; }
-        .header-actions { display: flex; align-items: center; gap: 6px; }
+        .header-title-group { display: flex; align-items: center; gap: 8px; }
+        .brand-logo { width: 16px; height: 16px; border-radius: 3px; object-fit: cover; display: block; }
+        .header-title { font-size: 12px; font-weight: 600; color: var(--text-primary); }
+        .header-title span { color: var(--text-muted); font-weight: 400; margin-left: 6px; }
+        .header-actions { display: flex; align-items: center; gap: 4px; }
         .action-btn {
             background: none; border: 1px solid transparent; color: var(--text-muted);
-            font-size: 12px; cursor: pointer; padding: 2px 6px; border-radius: 4px;
+            font-size: 12px; cursor: pointer; padding: 2px 6px; border-radius: 3px;
         }
-        .action-btn:hover { color: var(--text-primary); border-color: var(--border-subtle); background: var(--bg-surface); }
+        .action-btn:hover { color: var(--text-primary); border-color: var(--border-subtle); background: #141418; }
         #terminal-body {
             flex: 1;
             overflow-y: auto;
@@ -175,29 +163,25 @@
     `;
     shadowRoot.appendChild(styleEl);
 
+    const logoUrl = (extRuntime && extRuntime.getURL) ? extRuntime.getURL('public/logo.png') : '';
     const overlay = document.createElement('div');
     overlay.id = 'kosh-overlay';
     overlay.innerHTML = `
         <svg class="topo-layer" aria-hidden="true" viewBox="0 0 800 500" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
-            <g fill="none" stroke="#1b1b21" stroke-width="1">
-                <path d="M-40 120 C 120 60, 250 170, 410 110 S 660 40, 840 110"/>
-                <path d="M-40 190 C 140 130, 270 230, 430 170 S 680 100, 840 170"/>
-                <path d="M-40 270 C 160 210, 290 300, 450 240 S 700 170, 840 240"/>
-                <path d="M-40 360 C 180 300, 310 380, 470 320 S 720 250, 840 320"/>
-                <path d="M510 130 C 560 70, 690 75, 740 140 C 785 200, 730 290, 640 295 C 550 300, 465 190, 510 130 Z" stroke="#22222a"/>
+            <g fill="none" stroke="#16161b" stroke-width="1">
+                <path d="M-40 130 C 140 80, 320 175, 520 120 S 720 60, 840 115"/>
+                <path d="M-40 220 C 160 170, 340 260, 540 205 S 740 145, 840 200"/>
+                <path d="M-40 315 C 180 265, 360 350, 560 295 S 760 235, 840 290"/>
+                <path d="M-40 410 C 200 360, 380 440, 580 385 S 780 325, 840 380"/>
             </g>
         </svg>
         <div class="window-header" id="overlay-header">
             <div class="header-title-group">
-                <div class="header-dots">
-                    <div class="dot dot-red" id="btn-close" title="Close"></div>
-                    <div class="dot dot-yellow" id="btn-minimize" title="Minimize"></div>
-                    <div class="dot dot-green" id="btn-maximize" title="Resize"></div>
-                </div>
-                <span class="brand-mark">K</span>
-                <div class="header-title">KOSH<span>v{{.Version}} &bull; Extension-Origin WASM</span></div>
+                ${logoUrl ? `<img src="${logoUrl}" alt="Kosh" class="brand-logo" />` : ''}
+                <div class="header-title">Kosh<span>v{{.Version}} &middot; WASM</span></div>
             </div>
             <div class="header-actions">
+                <button class="action-btn" id="btn-maximize" title="Resize">□</button>
                 <button class="action-btn" id="btn-close-text" title="Close (Alt+Shift+T)">✕</button>
             </div>
         </div>
@@ -247,9 +231,7 @@
     }
     window.__KOSH_TOGGLE__ = toggleOverlay;
 
-    overlay.querySelector('#btn-close').addEventListener('click', (e) => { e.stopPropagation(); toggleOverlay(); });
     overlay.querySelector('#btn-close-text').addEventListener('click', (e) => { e.stopPropagation(); toggleOverlay(); });
-    overlay.querySelector('#btn-minimize').addEventListener('click', (e) => { e.stopPropagation(); toggleOverlay(); });
     overlay.querySelector('#btn-maximize').addEventListener('click', (e) => {
         e.stopPropagation();
         isMaximized = !isMaximized;
@@ -261,7 +243,7 @@
     // Drag & move
     let isDragging = false, dragX = 0, dragY = 0, initL = 0, initT = 0;
     overlayHeader.addEventListener('mousedown', (e) => {
-        if (e.target.closest('.dot') || e.target.closest('.action-btn')) return;
+        if (e.target.closest('.action-btn')) return;
         isDragging = true;
         dragX = e.clientX;
         dragY = e.clientY;
@@ -293,18 +275,21 @@
     }
 
     async function executeCommand(rawCmd) {
-        const trimmed = rawCmd.trim();
-        if (!trimmed) return;
+        const meta = parseKoshCommand(rawCmd);
+        if (!meta.trimmed) return;
         try {
-            const lower = trimmed.toLowerCase();
-            if (lower === 'clear') { ui.termClear(); return; }
-            if (lower === 'close' || lower === 'hide' || lower === 'exit') { toggleOverlay(); return; }
+            const { trimmed, isPiped, action, args } = meta;
+            if (action === 'clear' && !isPiped) { ui.termClear(); return; }
+            if ((action === 'close' || action === 'hide' || action === 'exit') && !isPiped) { toggleOverlay(); return; }
 
-            if (/^https?:\/\//i.test(trimmed) || lower === 'fetch' || lower.startsWith('fetch ')) {
-                const fetchCmd = /^https?:\/\//i.test(trimmed) ? 'fetch ' + trimmed : trimmed;
+            if (/^https?:\/\//i.test(trimmed) || action === 'fetch') {
+                const pipeIdx0 = trimmed.indexOf('|');
+                const fetchCmd = /^https?:\/\//i.test(trimmed)
+                    ? 'fetch ' + trimmed
+                    : (pipeIdx0 === -1 ? meta.stripped : meta.stripped + trimmed.slice(pipeIdx0));
                 const pipeIdx = fetchCmd.indexOf('|');
                 const urlPart = (pipeIdx === -1 ? fetchCmd : fetchCmd.slice(0, pipeIdx)).replace(/^fetch\s*/i, '').trim().replace(/^["']|["']$/g, '');
-                if (!urlPart) { ui.termPrint('Usage: fetch <url> [| <c_pipeline>]', 'error'); return; }
+                if (!urlPart) { ui.termPrint('Usage: kosh fetch <url> [| <c_pipeline>]', 'error'); return; }
                 ui.termPrint(`Fetching ${urlPart}...`, 'dim');
                 const resp = await fetch(urlPart);
                 const text = await resp.text();
@@ -321,11 +306,7 @@
                 return;
             }
 
-            const parts = trimmed.split(/\s+/);
-            const action = parts[0].toLowerCase();
-            const args = parts.slice(1);
-
-            if (action === 'scan' && args[0] === '--deep') {
+            if (action === 'scan' && args[0] === '--deep' && !isPiped) {
                 ui.termPrint('Collecting live DOM, hydration JSON, storage, and same-origin <script src> bundles for C11 deep audit...', 'dim');
                 const bundle = await collectDeepAuditBundle();
                 const report = await runWorkerShell('scan --deep', bundle);
@@ -333,20 +314,27 @@
                 return;
             }
 
-            const needsDom = !trimmed.includes('|') && ['extract', 'extract-tables', 'nuke-ads', 'scan'].includes(action) && args.length === 0;
+            const needsDom = ['extract', 'extract-tables', 'nuke-ads', 'scan'].includes(action) &&
+                (action === 'extract' ? args.length <= 1 : args.length === 0);
             const stdinData = needsDom && document.documentElement ? document.documentElement.outerHTML : '';
             const out = await runWorkerShell(trimmed, stdinData);
 
             if (action === 'help') {
                 ui.termPrint(out);
-                ui.termPrint('Extension Commands: scan --deep (DOM + scripts + hydration + storage), fetch <url> [| ...], close', 'dim');
+                ui.termPrint(
+                    'Extension Commands:\n' +
+                    '  kosh fetch <url> [| cmd]  Fetch URL and pipe into C11 commands\n' +
+                    '  kosh clear                Clear terminal buffer\n' +
+                    '  kosh close | kosh hide    Hide overlay (Alt+Shift+T)',
+                    'dim'
+                );
                 return;
             }
-            if (action === 'scan' || out.includes('[!] ZERO-TRUST SCANNER') || out.includes('[CLEAN] Zero-Trust Scanner')) {
+            if ((action === 'scan' && !isPiped) || out.includes('[!] ZERO-TRUST SCANNER') || out.includes('[CLEAN] Zero-Trust Scanner')) {
                 ui.renderScanReport(out);
                 return;
             }
-            if (action === 'extract-tables' && out && !out.startsWith('[')) {
+            if (action === 'extract-tables' && !isPiped && out && !out.startsWith('[')) {
                 ui.termPrint(out);
                 triggerCsvDownload(out);
                 ui.termPrint('Downloaded extracted tables CSV.', 'success');
@@ -401,8 +389,8 @@
         if (e.altKey && e.shiftKey && e.code === 'KeyT') { e.preventDefault(); toggleOverlay(); }
     });
 
-    ui.termPrint('KOSH v{{.Version}} [Extension-Origin C11 WASM Overlay]');
-    ui.termPrint("Type 'help', 'scan --deep', 'nuke-ads', or 'extract-tables'.", 'dim');
+    ui.termPrint('Kosh v{{.Version}} (Extension-Origin C11 WASM Overlay)');
+    ui.termPrint("Type 'kosh help', 'kosh scan --deep', 'kosh nuke-ads', or 'kosh extract-tables'.", 'dim');
     sendWorkerMessage({ action: 'kosh_wasm_status' }).then((res) => {
         const badge = overlay.querySelector('#ext-wasm-status');
         if (badge) badge.textContent = (res && res.ok) ? 'WASM WORKER: READY' : 'WASM WORKER: ERROR';

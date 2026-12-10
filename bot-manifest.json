@@ -15,10 +15,10 @@
     ]
   },
   "ledger": {
-    "last_commit_sha": "872a49425780283cf84784f1ad8b7b9dedaf70f9",
-    "last_commit_message": "feat(ui,shell): adopt minimalist hairline UI with logo, support kosh command prefix, expand help, and fix DOM pipe inputs",
+    "last_commit_sha": "024fc79a458bb7043b31bc5f1003293f38f75ff6",
+    "last_commit_message": "docs,ci: restore README header links, add license-aligned SECURITY and CODE_OF_CONDUCT, and resolve CONTRIBUTING/bot conflicts",
     "last_commit_author": "R-Jena",
-    "last_updated_utc": "2026-12-10T07:07:22Z",
+    "last_updated_utc": "2026-12-10T07:12:03Z",
     "build_status": "verified",
     "system_architecture": {
       "core_engine": "C11 (WebAssembly)",

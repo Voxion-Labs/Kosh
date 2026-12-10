@@ -15,10 +15,10 @@
     ]
   },
   "ledger": {
-    "last_commit_sha": "e991cc0fdbd0a298797be81c711039689f0c0d4e",
-    "last_commit_message": "fix(wasm,docs): use standard WASM runtime with FILESYSTEM=0 for exports and update README",
+    "last_commit_sha": "872a49425780283cf84784f1ad8b7b9dedaf70f9",
+    "last_commit_message": "feat(ui,shell): adopt minimalist hairline UI with logo, support kosh command prefix, expand help, and fix DOM pipe inputs",
     "last_commit_author": "R-Jena",
-    "last_updated_utc": "2026-12-09T08:22:26Z",
+    "last_updated_utc": "2026-12-10T07:07:22Z",
     "build_status": "verified",
     "system_architecture": {
       "core_engine": "C11 (WebAssembly)",

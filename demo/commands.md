@@ -18,8 +18,12 @@ This document defines the complete command surface for Kosh across its native PO
 | `extract-tables` | Extension / Web | Parses all `<table>` elements into CSV and triggers automated download. | None |
 | `fetch <url> \| filter <kw>` | Web | Scrapes URL via Go CORS proxy and extracts matching lines via WASM log filter. | `<url>` and `<keyword>` |
 | `query` | Web | Executes SQL against an in-memory CSV temporary table via SQLite-WASM. | `<sql_query>` (string) |
-| `scan` | Web / Extension | Scans text or DOM for exposed secrets & high-entropy credentials via pure C pointer engine. | `[text]` (optional string, defaults to DOM) |
-| `upload` | Web | Streams massive files in 5MB slices using `File.slice()` to pure C11 `process_chunk`, keeping RAM strictly flat. | None (triggers file picker dialog) |
+| `scan [--deep]` | Web / Extension | Scans text, DOM, or deep multi-surface bundles (`DOM`, hydration JSON, storage, same-origin scripts) via C11 `scanner.c`. | `[--deep] [text]` |
+| `upload` / `stream` | Web | Streams massive files in 5MB slices using `File.slice()` to pure C11 `process_chunk`, keeping RAM strictly flat. | None (triggers file picker dialog) |
+| `ingest [fmt]` / `stream-sql` | Web / Pipe | Normalizes CSV, JSONL, Nginx CLF, or HAR slices (`<= 5MB`) into SQLite-WASM DDL/DML (`ingest_table` / `temp_table`). | `[auto\|csv\|jsonl\|nginx\|har]` |
+| `xray [mode]` | Web / Pipe | Inspects binary/file via `magic`, `hexdump`, `strings`, or `entropy-map` in C11 `xray.c`. | `[all\|magic\|hexdump\|strings\|entropy]` |
+| `table` | Web / Pipe | Formats RFC 4180 CSV into an aligned ASCII terminal table via C11 `format_csv_table`. | `[csv]` or stdin |
+| `wipe` / `zeroize` | Web / Native | Scrubs C11 stream state, ingest buffers, HUD telemetry, and in-memory SQLite tables. | None |
 | `filter` | Web | Performs pointer-based substring extraction on log lines via WASM. | `<keyword>` (string) |
 | `b64` | Web | Encodes or decodes text via RFC 4648 Base64 WASM engine. | `[-e\|-d] <text>` (flag and string) |
 | `hash` | Web | Generates a 64-character lowercase SHA-256 hex digest via WASM. | `<text>` (string) |
@@ -94,7 +98,9 @@ This document defines the complete command surface for Kosh across its native PO
 
 ---
 
-### WebAssembly Engine Commands (Web Interface)
+### WebAssembly Engine Commands (Web & Extension Interface)
+
+> Note: All terminal and pipeline commands accept an optional `kosh ` prefix (e.g., `kosh help`, `kosh scan --deep`, `kosh b64 -e Kosh | kosh hash`). Bare `kosh` displays the full command list.
 
 #### `extract <tag>`
 - **Syntax:** `extract <tag>`
@@ -131,9 +137,9 @@ This document defines the complete command surface for Kosh across its native PO
   - Formats output as an aligned ASCII terminal table.
   - If no CSV table is loaded, automatically opens file picker to load a CSV and executes query upon selection.
 
-#### `scan [text]`
-- **Syntax:** `scan [text]`
-- **Description:** Scans inline text or the current active page DOM for exposed credentials, secret prefixes, and high-entropy cryptographic keys using a sliding window written in pure C11 pointer arithmetic.
+#### `scan [--deep] [text]`
+- **Syntax:** `kosh scan [text]` or `kosh scan --deep`
+- **Description:** Scans inline text, the active page DOM, or (with `--deep`) four page surfaces (`DOM`, `HYDRATION` JSON, `localStorage`/`sessionStorage`, and same-origin `<script src>` bundles) inside C11 `scanner.c` (`scan_secrets` / `scan_deep_bundle`).
 - **Rules & Patterns Detected:**
   - **AWS Access Keys:** `AKIA` / `ASIA` + 16 alphanumeric characters (20 chars total).
   - **Stripe Keys:** `sk_live_`, `rk_live_`, `sk_test_`, `rk_test_` + 24+ base62 characters.
@@ -208,6 +214,18 @@ This document defines the complete command surface for Kosh across its native PO
   - Output values:
     - `0`: Valid syntax.
     - `> 0`: 1-based line number of the first encountered syntax failure.
+
+#### `ingest [auto|csv|jsonl|nginx|har]` / `stream-sql`
+- **Syntax:** `kosh ingest [fmt]` or `<data> | kosh ingest [fmt]`
+- **Description:** Streams structured data in `<= 5MB` `File.slice()` chunks into C11 `ingest_chunk()`, preserving split lines across chunk boundaries and executing emitted SQLite DDL/DML inside `sqlite3.wasm` (`ingest_table`, aliased as `temp_table`).
+
+#### `xray [all|magic|hexdump|strings|entropy]` / `magic` / `hexdump` / `strings` / `entropy-map`
+- **Syntax:** `kosh xray [mode]` or `<data> | kosh hexdump`
+- **Description:** Runs pure C11 binary inspection (`xray_inspect`) over inline stdin or the leading `<= 5MB` slice of a selected file.
+
+#### `table [csv]` & `wipe` / `zeroize`
+- **Syntax:** `<csv> | kosh table` (or standalone file picker) and `kosh wipe`
+- **Description:** `table` formats RFC 4180 CSV into aligned ASCII columns via `format_csv_table`; `wipe`/`zeroize` zeroes stream/ingest state via `secure_zero`, resets HUD telemetry, and closes active `:memory:` SQLite tables.
 
 #### `clear`
 - **Syntax:** `clear`

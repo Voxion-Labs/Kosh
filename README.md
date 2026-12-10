@@ -1,38 +1,42 @@
-# Kosh
-
-Browser-based C11 WebAssembly workstation and Manifest V3 extension overlay for client-side log filtering, secret scanning, binary inspection, stream-to-SQL normalization, and HTML/CSV extraction.
-
-Live instance: [https://voxion-kosh.onrender.com/](https://voxion-kosh.onrender.com/)
+<p align="center">
+  <a href="https://voxion-kosh.onrender.com/">
+    <img src="public/logo.png" alt="Kosh Logo" width="130" />
+  </a>
+</p>
+<h1 align="center"><a href="https://voxion-kosh.onrender.com/">Kosh</a></h1>
+<p align="center">
+  Browser-based C11 WebAssembly workstation and Manifest V3 extension overlay for client-side log filtering, secret scanning, binary inspection, stream-to-SQL normalization, and HTML/CSV extraction.
+</p>
 
 ---
 
 ## Overview
 
-Kosh keeps application logic in standard C11 compiled to WebAssembly (`kosh.wasm`) and runs JavaScript strictly as a thin I/O bridge between the DOM, `File.slice()`, `sqlite3.wasm`, and WASM linear memory. A Go standard library server serves static assets with gzip compression, provides a `/ping` healthcheck, and proxies cross-origin URLs through `/proxy?url=`.
+Kosh implements all parsing, scanning, hashing, streaming, and tabular normalization in standard C11 compiled to WebAssembly (`kosh.wasm`) and a native POSIX CLI (`kosh`). JavaScript acts only as a thin I/O layer bridging DOM events, `File.slice()`, `sqlite3.wasm`, and WASM linear memory. A standard-library Go server delivers static assets with gzip compression, serves `/ping` healthchecks, and proxies cross-origin URLs via `/proxy?url=`.
 
 ```
-+-------------------------------------------------------------------------+
-| Client Surfaces                                                         |
-|   [Web Terminal UI: public/index.html + public/app.js]                  |
-|   [MV3 Shadow-DOM Overlay: content.js] -- runtime msg --> [background.js]
-+------------------------------------+------------------------------------+
-                                     |
-         +---------------------------+---------------------------+
-         |                           |                           |
-         v                           v                           v
-+------------------+     +-----------------------+     +------------------+
-| Go HTTP Server   |     | C11 Core (kosh.wasm)  |     | SQLite-WASM      |
-|   /ping          |     |   shell_eval          |     |   sqlite3.wasm   |
-|   /proxy?url=    |     |   scanner (Trie+Ent)  |     |   :memory: DB    |
-|   gzip + static  |     |   ingest (CSV/JSONL/  |     +------------------+
-+------------------+     |     Nginx/HAR -> SQL) |               ^
-                         |   xray (magic/hex/    |               |
-                         |     strings/entropy)  |---------------+
-                         |   stream (5MB+FNV-1a) |   emitted SQL DDL/DML
-                         |   filter (BMH O(N))   |
-                         |   html_parser / b64 / |
-                         |   sha256 / validator  |
-                         +-----------------------+
++-----------------------------------------------------------------------------+
+| Client Surfaces                                                             |
+|   [Web Terminal UI: public/index.html + public/app.js]                      |
+|   [MV3 Shadow-DOM Overlay: content.js] -- runtime msg --> [background.js]   |
++--------------------------------------+--------------------------------------+
+                                       |
+          +----------------------------+----------------------------+
+          |                            |                            |
+          v                            v                            v
++-------------------+     +------------------------+     +--------------------+
+| Go HTTP Server    |     | C11 Core (kosh.wasm)   |     | SQLite-WASM        |
+|   /ping           |     |   shell_eval (pipes)   |     |   sqlite3.wasm     |
+|   /proxy?url=     |     |   scanner (Trie + Ent) |     |   :memory: DB      |
+|   gzip + static   |     |   ingest (CSV/JSONL/   |     +--------------------+
++-------------------+     |     Nginx/HAR -> SQL)  |                ^
+                          |   xray (magic/hex/     |                |
+                          |     strings/entropy)   |----------------+
+                          |   stream (5MB+FNV-1a)  |  emitted SQL DDL/DML
+                          |   filter (BMH O(N))    |
+                          |   html_parser / b64 /  |
+                          |   sha256 / validator   |
+                          +------------------------+
 ```
 
 ---
@@ -40,49 +44,55 @@ Kosh keeps application logic in standard C11 compiled to WebAssembly (`kosh.wasm
 ## Core Capabilities
 
 ### 1. C11 Pipeline Shell (`shell_eval.c`)
-Quote-aware pipeline engine supporting multi-stage `cmd1 | cmd2 | cmd3` execution across both native CLI and browser WASM:
-- `extract <tag>`, `extract-tables`, `nuke-ads`: pointer-based HTML tag and RFC 4180 table extraction (`html_parser.c`).
-- `table`: formats CSV input into aligned ASCII tables (`format_csv_table`).
-- `filter <keyword>`: Boyer-Moore-Horspool `O(N)` newline-isolated log filtering (`filter.c`).
-- `b64 [-e|-d]`, `hash`, `check`: RFC 4648 Base64, FIPS 180-4 SHA-256 (`crypto.c`), and single-pass JSON validation (`validator.c`).
-- `wipe` / `zeroize`: clears stream state and transient scratch buffers via `secure_zero`.
+Quote-aware pipeline engine supporting optional `kosh` command prefixes and multi-stage `cmd1 | cmd2 | cmd3` execution across native CLI, web terminal, and MV3 extension:
+- `kosh help`: displays all C11, SQLite-WASM, X-Ray, and file/network commands.
+- `kosh extract <tag>`, `kosh extract-tables`, `kosh nuke-ads`: pointer-based HTML tag and RFC 4180 table extraction (`html_parser.c`).
+- `kosh table [csv]`: formats CSV input or an uploaded CSV file into an aligned ASCII table (`format_csv_table`).
+- `kosh filter <keyword>`: Boyer-Moore-Horspool `O(N)` newline-isolated log filtering (`filter.c`).
+- `kosh b64 [-e|-d] [text]`, `kosh hash [text]`, `kosh check [json]`: RFC 4648 Base64, FIPS 180-4 SHA-256 (`crypto.c`), and single-pass JSON syntax validation (`validator.c`).
+- `kosh wipe` / `kosh zeroize`: resets stream/ingest state and scrubs transient scratch buffers with `secure_zero`.
 
 ### 2. Secret & Entropy Scanner (`scanner.c`)
-Scans raw text, fetched pages, or live browser surfaces with a Prefix Trie for known token formats (`AKIA`/`ASIA`, `sk_live_`/`rk_live_`, `ghp_`/`github_pat_`, `glpat-`, `xoxb-`/`xoxp-`, `AIza`, PEM private key headers) combined with an `O(L)` sliding-window Shannon entropy check:
+Scans raw text, fetched URLs (`kosh fetch <url> | kosh scan`), or active browser surfaces using a Prefix Trie for known token prefixes (`AKIA`/`ASIA`/`ABIA`/`ACCA`, `sk_live_`/`rk_live_`, `ghp_`/`github_pat_`, `glpat-`, `xoxb-`/`xoxp-`, `AIza`, PEM private key headers) combined with an `O(L)` sliding-window Shannon entropy check:
 
 ```
-Input bytes --+--> Prefix Trie match? -- Yes --> Flag credential (CRITICAL/HIGH)
+Input bytes --+-- Prefix Trie match? -- Yes --> Flag credential (CRITICAL/HIGH)
               |
-              +--> No --> Length 16..128? -- Yes --> Keyword lookback / mixed classes
-                                                      & Shannon H >= 3.6..4.2 --> Flag
+              +-- No --> Length 16..128? -- Yes --> Keyword lookback / mixed classes
+                                                    & Shannon H >= 3.6..4.2 --> Flag
 ```
 
-`scan --deep` audits four surfaces collected from the active page (`DOM`, `HYDRATION` JSON, `localStorage`/`sessionStorage`, and same-origin `<script src>` bundles) inside C11 `scan_deep_bundle`.
+`kosh scan --deep` audits four surfaces collected from the active page (`DOM`, `HYDRATION` JSON, `localStorage`/`sessionStorage`, and same-origin `<script src>` bundles) inside C11 `scan_deep_bundle`.
 
 ### 3. Bounded 5MB Streaming & Stream-to-SQL (`stream.c`, `ingest.c`)
-Large files are read using `File.slice()` in chunks of at most 5 MB, copied into WASM linear memory, processed in C, and freed after each chunk:
+Files are read via `File.slice()` in chunks of at most 5 MB, copied into WASM linear memory, processed in C, and freed after each chunk (`_free` / `_kosh_free`):
 
 ```
 File.slice(offset, <=5MB)
-  --> alloc in WASM heap
-  --> process_chunk()  [updates byte count, line count, FNV-1a checksum]
-  --> ingest_chunk()   [auto-detects CSV / JSONL / Nginx CLF / HAR, emits SQL]
-  --> free slice ptr
-  --> sqlite3.wasm :memory: exec(SQL)
+  ||
+  +-- alloc slice in WASM linear memory
+  +-- process_chunk()  [byte count, line count, rolling FNV-1a checksum]
+  +-- ingest_chunk()   [auto-detects CSV / JSONL / Nginx CLF / HAR, emits SQL]
+  +-- free slice pointer
+  +-- sqlite3.wasm :memory: exec(SQL)
 ```
 
-The telemetry strip in the web UI tracks chunk ticks, active slice heap usage (`<= 5.00 MB` ceiling), throughput (`MB/s`), and running FNV-1a checksum.
+- `kosh upload` / `kosh stream`: streams any file in `<= 5MB` slices and auto-ingests structured `.csv`, `.jsonl`, `.ndjson`, `.log`, and `.har` files into SQLite-WASM.
+- `kosh ingest [auto|csv|jsonl|nginx|har]` / `kosh stream-sql [fmt]`: streams structured logs/data into `ingest_table` (aliased as `temp_table`).
+- `kosh query <sql>`: runs SQLite queries against the transient `:memory:` database and renders aligned tables via C `format_csv_table`.
 
 ### 4. Binary X-Ray Inspection (`xray.c`)
-Inspects raw bytes (or the leading `<= 5MB` slice of a selected file) directly in C:
-- `magic`: file signature lookup (ELF, PE, Mach-O, WASM, ZIP, GZIP, PNG, PDF, SQLite, etc.).
-- `hexdump`: 16-byte aligned hex and ASCII view.
-- `strings`: finite-state ASCII string extractor.
-- `entropy-map` / `entropy`: block-wise byte Shannon entropy profile.
+Inspects raw buffers or the leading `<= 5MB` slice of a selected file directly in C:
+- `kosh xray [all|magic|hexdump|strings|entropy]`
+- `kosh magic`: file signature identification (ELF, PE, Mach-O, WASM, ZIP, GZIP, PNG, PDF, SQLite, etc.).
+- `kosh hexdump`: 16-byte aligned hexadecimal and ASCII view.
+- `kosh strings`: finite-state ASCII printable sequence extractor.
+- `kosh entropy-map`: block-wise byte Shannon entropy profile.
 
-### 5. Manifest V3 Extension (`manifest.json`, `background.js`, `content.js`)
-- `background.js` loads and executes `public/kosh.wasm` inside the extension origin under `script-src 'self' 'wasm-unsafe-eval'`, avoiding host-page CSP restrictions.
-- `content.js` renders an isolated Shadow-DOM terminal overlay (`Alt+Shift+T`) and forwards commands to `background.js`.
+### 5. Workstation UI, Go Server & MV3 Extension
+- **Terminal & Telemetry HUD:** Edge-to-edge dark UI with live chunk ticks, `<= 5MB` slice heap ceiling gauge, throughput (`MB/s`), and running FNV-1a checksum. Supports `Ctrl+V`, `Cmd+V`, `Ctrl+Shift+V`, `Shift+Insert`, right-click, and middle-click paste, plus `Ctrl+C` selection copy.
+- **Go Server (`main.go`, `build.go`):** Zero-dependency standard-library HTTP server with `.wasm` MIME registration, gzip middleware, `/ping` check, `/proxy?url=` CORS bypass, and pure-Go HTML/JS/CSS template compilation and minification.
+- **MV3 Extension (`manifest.json`, `background.js`, `content.js`):** Runs `public/kosh.wasm` inside the extension-origin worker (`background.js`) under `script-src 'self' 'wasm-unsafe-eval'` so host-page CSP never blocks WASM; `content.js` renders an isolated Shadow-DOM terminal overlay (`Alt+Shift+T`).
 
 ---
 
@@ -116,17 +126,24 @@ make run
 ```
 
 ### Docker
-[`Dockerfile`](Dockerfile) runs a three-stage build (`emscripten/emsdk` -> `golang:alpine` -> `alpine:latest`) for stateless deployment via [`render.yaml`](render.yaml).
+[`Dockerfile`](Dockerfile) executes a three-stage build (`emscripten/emsdk` -- `golang:alpine` -- `alpine:latest`) for stateless deployment via [`render.yaml`](render.yaml).
 
 ---
 
-## Additional References
+## Documentation & Policies
 - [Command Reference](demo/commands.md)
 - [Architecture Notes](demo/architecture.md)
-- [Contributing](CONTRIBUTING.md)
+- [Security Policy](SECURITY.md)
+- [Code of Conduct](CODE_OF_CONDUCT.md)
+- [Operational & Access Protocols](CONTRIBUTING.md)
 
 ---
 
 ## License
 
 Licensed under the Voxion Labs Proprietary Research License (`VL-PRL`) Local Repository Annex and the overarching `VL-MPL`. See [`LICENSE`](LICENSE) for full terms.
+
+---
+<p align="center">
+  &copy; 2026 Voxion Labs &amp; Rudranarayan Jena
+</p>

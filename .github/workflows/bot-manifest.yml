@@ -39,11 +39,15 @@ jobs:
           token: ${{ secrets.VOXION_BOT_TOKEN || secrets.GITHUB_TOKEN }}
 
       - name: Update Bot Manifest Ledger
+        env:
+          TARGET_SHA: ${{ github.sha }}
         run: |
-          export COMMIT_SHA="$(git rev-parse HEAD)"
-          export COMMIT_MSG="$(git log -1 --pretty=format:%s)"
-          export COMMIT_AUTHOR="$(git log -1 --pretty=format:%an)"
+          export COMMIT_SHA="$(git rev-parse "${TARGET_SHA}")"
+          export COMMIT_MSG="$(git log -1 --pretty=format:%s "${TARGET_SHA}")"
+          export COMMIT_AUTHOR="$(git log -1 --pretty=format:%an "${TARGET_SHA}")"
           export TIMESTAMP="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
+          git pull --rebase origin main || true
 
           python3 - <<'PY'
           import json, os
